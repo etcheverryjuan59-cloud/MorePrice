@@ -1,0 +1,19 @@
+{
+  "name": "more-price-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:alta": "node --experimental-transform-types run-test-sale.mjs",
+    "seed:demo": "node --experimental-transform-types seed-demo.mjs",
+    "start": "node --experimental-transform-types serve.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,270 @@
+import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage } from 'node:http';
+import type { DatabasePool } from './cash-sale.ts';
+import { createSalesHandler } from './sales-http.ts';
+import { createAdminHandler } from './admin-http.ts';
+import { createCatalogHandler } from './catalog-http.ts';
+import { createRestockHandler } from './restock-http.ts';
+
+const cookieName = '__Host-more_price_session';
+const appFile = new URL('../../demo/more-price-prototipo.html', import.meta.url);
+const productArtFile = new URL('../../demo/bar-productos.webp', import.meta.url);
+const sessionHours = 8;
+const windowMs = 15 * 60 * 1000;
+const dummySalt = randomBytes(16);
+const dummyHash = randomBytes(32);
+
+function derive(password: string, salt: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => argon2('argon2id', {
+    message: Buffer.from(password, 'utf8'), nonce: salt, parallelism: 1,
+    memory: 19456, passes: 2, tagLength: 32,
+  }, (error, result) => error ? reject(error) : resolve(result)));
+}
+
+const digest = (token: string) => createHash('sha256').update(token).digest();
+
+function tokenFrom(request: IncomingMessage) {
+  const values = (request.headers.cookie ?? '').split(';').map(part => part.trim())
+    .filter(part => part.startsWith(cookieName + '='));
+  const token = values.length === 1 ? values[0].slice(cookieName.length + 1) : '';
+  return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+}
+
+function cookie(token: string, age: number) {
+  return cookieName + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age;
+}
+
+function connection(pool: DatabasePool) {
+  return async (sql: string, parameters?: unknown[]) => {
+    const client = await pool.connect();
+    try {
+      return await client.query(sql, parameters);
+    } finally {
+      client.release();
+    }
+  };
+}
+
+// Intended for a trusted provisioning process, outside the public HTTP API.
+export async function hashUserPassword(password: string) {
+  if (typeof password !== 'string' || [...password].length < 15 || Buffer.byteLength(password) > 512) {
+    throw new Error('La contraseña requiere al menos 15 caracteres y un máximo de 512 bytes');
+  }
+  const salt = randomBytes(16);
+  const hash = await derive(password, salt);
+  return { salt, hash };
+}
+
+export async function setUserPassword(pool: DatabasePool, userId: string, password: string) {
+  const { salt, hash } = await hashUserPassword(password);
+  const client = await pool.connect();
+  let releaseError: Error | undefined;
+  try {
+    await client.query('BEGIN');
+    const user = await client.query('SELECT id FROM more_price.users WHERE id = $1 FOR UPDATE', [userId]);
+    if (!user.rows.length) throw new Error('Usuario inexistente');
+    await client.query(`
+      INSERT INTO more_price.user_credentials (user_id,password_salt,password_hash) VALUES ($1,$2,$3)
+      ON CONFLICT (user_id) DO UPDATE SET password_salt=EXCLUDED.password_salt, password_hash=EXCLUDED.password_hash`,
+      [userId, salt, hash]);
+    await client.query('UPDATE more_price.sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [userId]);
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); }
+    catch { releaseError = new Error('No se pudo revertir la actualización de credenciales'); }
+    throw error;
+  } finally {
+    client.release(releaseError);
+  }
+}
+
+export function createApplicationServer({ pool, origin, onError, allowLoopbackHttp = false }: {
+  pool: DatabasePool; origin: string; allowLoopbackHttp?: boolean; onError?(error: unknown): void;
+}) {
+  const publicUrl = new URL(origin);
+  const loopback = allowLoopbackHttp && publicUrl.protocol === 'http:' && publicUrl.hostname === '127.0.0.1';
+  if (publicUrl.origin !== origin || (publicUrl.protocol !== 'https:' && !loopback)) {
+    throw new Error('El origen público debe ser un origen HTTPS exacto');
+  }
+
+  const query = connection(pool);
+  const limits = new Map<string, { hits: number; ends: number }>();
+  let nextSweep = 0;
+  let activeVerifications = 0;
+  function allowLogin(address: string, email: string) {
+    const now = Date.now();
+    if (now >= nextSweep) {
+      for (const [key, value] of limits) if (value.ends <= now) limits.delete(key);
+      nextSweep = now + 60_000;
+    }
+    const keys = ['address:' + address, 'email:' + email];
+    const entries = keys.map(key => {
+      const count = limits.get(key);
+      return count && count.ends > now ? count : { hits: 0, ends: now + windowMs };
+    });
+    if (entries[0].hits >= 30 || entries[1].hits >= 5 || activeVerifications >= 2) return false;
+    if (limits.size + keys.filter(key => !limits.has(key)).length > 10_000) return false;
+    keys.forEach((key, index) => {
+      entries[index].hits++;
+      limits.set(key, entries[index]);
+    });
+    return true;
+  }
+
+  const authenticateSession = async (request: IncomingMessage) => {
+      const token = tokenFrom(request);
+      if (!token) return null;
+      const { rows } = await query(`
+        UPDATE more_price.sessions s SET last_seen_at=clock_timestamp()
+        FROM more_price.users u
+        WHERE s.token_hash=$1 AND s.user_id=u.id AND u.status='ACTIVE'
+          AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+          AND s.last_seen_at > clock_timestamp() - interval '30 minutes'
+        RETURNING s.user_id`, [digest(token)]);
+      return rows[0] ? String(rows[0].user_id) : null;
+  };
+  const sales = createSalesHandler({ pool, authenticate: async () => null, authenticateRequest: authenticateSession, onError });
+  const catalog = createCatalogHandler({ pool, authenticate: authenticateSession, onError });
+  const restock = createRestockHandler({ pool, authenticate: authenticateSession, onError });
+  const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
+
+  return createServer(async (request, response) => {
+    const reply = (status: number, body: object) => {
+      response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end(JSON.stringify(body));
+    };
+
+    try {
+      const path = request.url?.split('?', 1)[0];
+      if ((request.method === 'POST' || request.method === 'PUT') && request.headers.origin !== origin) {
+        reply(403, { error: 'Origen no permitido' });
+        return;
+      }
+      if (request.method === 'GET' && path === '/app') {
+        const html = await readFile(appFile);
+        const scripts = Array.from(html.toString('utf8').matchAll(/<script>([\s\S]*?)<\/script>/gi), match => {
+          const source = match[1].replace(/\r\n?/g, '\n');
+          return "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
+        });
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; script-src " + (scripts.join(' ') || "'none'") + "; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        });
+        response.end(html);
+        return;
+      }
+      if (request.method === 'GET' && path === '/bar-productos.webp') {
+        const art = await readFile(productArtFile);
+        response.writeHead(200, { 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' });
+        response.end(art);
+        return;
+      }
+      if (path === '/events' || (path && /^\/events\/[^/]+\/(catalog|ledger)$/.test(path))) {
+        await catalog(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/inventory\/receipts$/.test(path)) {
+        await restock(request, response);
+        return;
+      }
+      if (path?.startsWith('/admin/')) {
+        await admin(request, response);
+        return;
+      }
+      if (path !== '/auth/login' && path !== '/auth/logout') {
+        await sales(request, response);
+        return;
+      }
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        reply(405, { error: 'Método no permitido' });
+        return;
+      }
+      if (path === '/auth/logout') {
+        const token = tokenFrom(request);
+        if (token) await query('UPDATE more_price.sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL', [digest(token)]);
+        response.setHeader('Set-Cookie', cookie('', 0));
+        response.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+        return;
+      }
+
+      if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+        reply(415, { error: 'Se requiere application/json' });
+        return;
+      }
+      const parts: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += bytes.length;
+        if (size > 4096) {
+          response.setHeader('Connection', 'close');
+          reply(413, { error: 'Solicitud demasiado grande' });
+          return;
+        }
+        parts.push(bytes);
+      }
+
+      let body;
+      try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))); }
+      catch { reply(400, { error: 'JSON inválido' }); return; }
+      if (typeof body?.email !== 'string' || typeof body?.password !== 'string' ||
+          Buffer.byteLength(body.password) > 512 || body.email.length > 255 || body.email.includes('\0') ||
+          !/^[^\s@]+@[^\s@]+$/.test(body.email.trim())) {
+        reply(400, { error: 'Credenciales inválidas' });
+        return;
+      }
+      const email = body.email.trim().toLowerCase();
+      const address = request.socket.remoteAddress ?? '';
+      if (!allowLogin(address, email)) {
+        reply(429, { error: 'Demasiados intentos. Intentá más tarde.' });
+        return;
+      }
+
+      activeVerifications++;
+      try {
+        const { rows: [credential] } = await query(`
+          SELECT u.id, c.password_salt, c.password_hash
+          FROM more_price.users u JOIN more_price.user_credentials c ON c.user_id=u.id
+          WHERE lower(u.email)=$1 AND u.status='ACTIVE'`, [email]);
+        const salt = credential?.password_salt;
+        const hash = credential?.password_hash;
+        const validFormat = Buffer.isBuffer(salt) && salt.length === 16 && Buffer.isBuffer(hash) && hash.length === 32;
+        const candidate = await derive(body.password, validFormat ? salt : dummySalt);
+        if (!timingSafeEqual(candidate, validFormat ? hash : dummyHash) || !validFormat) {
+          reply(401, { error: 'Credenciales inválidas' });
+          return;
+        }
+
+        const token = randomBytes(32).toString('base64url');
+        // Lock the user before checking the credential again so a concurrent
+        // password change either invalidates this session or prevents creation.
+        const session = await query(`
+          WITH locked_user AS MATERIALIZED (
+            SELECT id FROM more_price.users WHERE id=$1 AND status='ACTIVE' FOR SHARE
+          )
+          INSERT INTO more_price.sessions (user_id,token_hash,expires_at)
+          SELECT u.id,$2,now() + interval '8 hours'
+          FROM locked_user u JOIN more_price.user_credentials c ON c.user_id=u.id
+          WHERE c.password_hash=$3 AND c.password_salt=$4
+          FOR SHARE OF c
+          RETURNING user_id`, [credential.id, digest(token), hash, salt]);
+        if (!session.rows.length) {
+          reply(401, { error: 'Credenciales inválidas' });
+          return;
+        }
+        response.setHeader('Set-Cookie', cookie(token, sessionHours * 3600));
+        limits.delete('email:' + email);
+        const addressLimit = limits.get('address:' + address);
+        if (addressLimit) addressLimit.hits = Math.max(0, addressLimit.hits - 1);
+        reply(200, { userId: credential.id });
+      } finally {
+        activeVerifications--;
+      }
+    } catch (error) {
+      if (!response.headersSent) reply(500, { error: 'No se pudo procesar la solicitud' });
+      onError?.(error);
+    }
+  });
+}

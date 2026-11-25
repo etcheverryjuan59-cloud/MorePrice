@@ -1,0 +1,158 @@
+<main id="mp-pos" aria-label="Punto de venta de MORE PRICE">
+  <header class="mp-top">
+    <div class="mp-brand"><span class="mp-logo" aria-hidden="true">M</span><strong>MORE PRICE</strong></div>
+    <div class="mp-event"><i data-lucide="calendar-days" aria-hidden="true"></i> Noche en la Rambla <span>·</span> Barra principal</div>
+    <span class="mp-demo">Modo demo</span>
+  </header>
+  <div class="mp-layout">
+    <section class="mp-catalog" aria-label="Catálogo de bebidas">
+      <div class="mp-heading"><div><p>Barra principal</p><h1>Punto de venta</h1></div><i data-lucide="layout-grid" aria-hidden="true"></i></div>
+      <div class="mp-filters" aria-label="Categorías">
+        <button type="button" data-category="Todas" aria-pressed="true">Todas</button>
+        <button type="button" data-category="Cócteles" aria-pressed="false">Cócteles</button>
+        <button type="button" data-category="Cervezas" aria-pressed="false">Cervezas</button>
+        <button type="button" data-category="Sin alcohol" aria-pressed="false">Sin alcohol</button>
+      </div>
+      <div class="mp-products"></div>
+    </section>
+    <aside class="mp-cart" aria-label="Pedido y cobro">
+      <div class="mp-cart-head"><h2>Pedido actual</h2><span class="mp-count">0 unidades</span></div>
+      <div class="mp-lines"></div>
+      <div class="mp-payment">
+        <div class="mp-method"><i data-lucide="banknote" aria-hidden="true"></i><span>Efectivo</span><span>Caja principal</span></div>
+        <div class="mp-total"><span>Total</span><strong class="mp-value">$ 0</strong></div>
+        <button type="button" class="mp-confirm">Confirmar cobro</button>
+        <p class="mp-result" role="status" aria-live="polite"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<style>
+  #mp-pos{color-scheme:light dark;--mp-bg:light-dark(#f6f4f0,#141819);--mp-panel:light-dark(#fff,#202628);--mp-text:light-dark(#202824,#f2f6f3);--mp-dim:light-dark(#57635c,#aebcb3);--mp-line:light-dark(#e0e4dc,#3a4740);--mp-accent:light-dark(#254939,#c9efa9);--mp-ink:light-dark(#fff,#172b1c);--mp-soft:light-dark(#e7efdf,#334234);background:var(--mp-bg);color:var(--mp-text);border:1px solid var(--mp-line);border-radius:19px;overflow:hidden;font:14px/1.45 system-ui,sans-serif}
+  #mp-pos *{box-sizing:border-box}
+  #mp-pos h1,#mp-pos h2,#mp-pos p{margin:0}
+  #mp-pos button{font:inherit;color:inherit;cursor:inherit}
+  #mp-pos button:disabled{opacity:.53;cursor:not-allowed}
+  #mp-pos .mp-top{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:16px 24px;background:var(--mp-panel);border-bottom:1px solid var(--mp-line)}
+  #mp-pos .mp-brand,#mp-pos .mp-event{display:flex;align-items:center;gap:9px}
+  #mp-pos .mp-brand strong{letter-spacing:.07em;white-space:nowrap}
+  #mp-pos .mp-logo{display:grid;place-items:center;width:32px;height:32px;background:var(--mp-accent);color:var(--mp-ink);font-weight:800;border-radius:10px}
+  #mp-pos .mp-event,#mp-pos .mp-count{color:var(--mp-dim)}
+  #mp-pos .mp-demo{padding:4px 9px;background:var(--mp-soft);border-radius:20px;white-space:nowrap}
+  #mp-pos .mp-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(245px,1fr);min-height:565px}
+  #mp-pos .mp-catalog{padding:24px}
+  #mp-pos .mp-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  #mp-pos .mp-heading p{color:var(--mp-dim)}
+  #mp-pos h1{font-size:clamp(24px,4vw,39px);line-height:1.13;letter-spacing:-.045em;font-weight:720}
+  #mp-pos h2{font-size:19px;letter-spacing:-.02em}
+  #mp-pos .mp-filters{display:flex;flex-wrap:wrap;gap:7px;margin:19px 0 15px}
+  #mp-pos .mp-filters button{min-height:38px;border:1px solid var(--mp-line);border-radius:22px;padding:7px 12px;background:var(--mp-panel);white-space:nowrap}
+  #mp-pos .mp-filters [aria-pressed=true]{background:var(--mp-accent);color:var(--mp-ink);border-color:var(--mp-accent)}
+  #mp-pos .mp-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #mp-pos .mp-products[data-compact=true]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mp-pos .mp-product{display:flex;min-width:0;flex-direction:column;text-align:left;gap:8px;padding:8px;background:var(--mp-panel);border:1px solid var(--mp-line);border-radius:13px}
+  #mp-pos .mp-product:hover:enabled{border-color:var(--mp-accent)}
+  #mp-pos .mp-product-art{display:grid;place-items:center;min-height:79px;width:100%;border-radius:8px;background:var(--mp-tone);font-size:37px}
+  #mp-pos .mp-products[data-compact=true] .mp-product-art{min-height:44px;font-size:25px}
+  #mp-pos .mp-product-info{display:grid;width:100%;gap:3px;padding:1px 3px 3px}
+  #mp-pos .mp-product-info strong{font-size:14px}
+  #mp-pos .mp-product-foot{display:flex;gap:5px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+  #mp-pos .mp-stock{color:var(--mp-dim);font-size:12px}
+  #mp-pos .mp-cart{display:flex;flex-direction:column;gap:16px;background:var(--mp-panel);border-left:1px solid var(--mp-line);padding:22px 19px}
+  #mp-pos .mp-cart-head,#mp-pos .mp-total{display:flex;justify-content:space-between;gap:9px;align-items:baseline}
+  #mp-pos .mp-count{font-size:12px;white-space:nowrap}
+  #mp-pos .mp-lines{flex:1;min-height:66px}
+  #mp-pos .mp-empty{color:var(--mp-dim);padding:10px 0}
+  #mp-pos .mp-line-item{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-bottom:1px solid var(--mp-line)}
+  #mp-pos .mp-line-item small{display:block;color:var(--mp-dim)}
+  #mp-pos .mp-quantity{display:flex;align-items:center;gap:6px}
+  #mp-pos .mp-quantity button{min-width:33px;min-height:33px;border-radius:9px;border:1px solid var(--mp-line);background:var(--mp-bg);font-size:17px}
+  #mp-pos .mp-payment{display:grid;gap:13px}
+  #mp-pos .mp-method{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--mp-soft);padding:10px;border-radius:9px}
+  #mp-pos .mp-method span:last-child{margin-left:auto;color:var(--mp-dim);font-size:12px}
+  #mp-pos .mp-total strong{font-size:27px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+  #mp-pos .mp-confirm{border:0;min-height:47px;border-radius:10px;background:var(--mp-accent);color:var(--mp-ink);font-weight:700}
+  #mp-pos .mp-result:empty{display:none}
+  #mp-pos .mp-result{color:var(--mp-dim)}
+  @media (max-width:650px){#mp-pos .mp-layout{grid-template-columns:1fr;min-height:0}#mp-pos .mp-cart{border-left:0;border-top:1px solid var(--mp-line)}#mp-pos .mp-top{gap:10px;padding:13px}#mp-pos .mp-catalog,#mp-pos .mp-cart{padding:15px}}
+  @media (max-width:390px){#mp-pos .mp-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (pointer:coarse){#mp-pos .mp-filters button,#mp-pos .mp-quantity button{min-height:44px;min-width:44px}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mp-pos');
+  const products = [
+    {name:'Gin tonic', icon:'🍸', group:'Cócteles', price:280, stock:24, tone:'light-dark(#ecebd8,#343828)'},
+    {name:'Fernet con cola', icon:'🥃', group:'Cócteles', price:250, stock:18, tone:'light-dark(#f2e4d5,#423329)'},
+    {name:'Aperol spritz', icon:'🍹', group:'Cócteles', price:320, stock:16, tone:'light-dark(#f6e3d1,#4c3428)'},
+    {name:'Cerveza rubia', icon:'🍺', group:'Cervezas', price:190, stock:40, tone:'light-dark(#f0e7cf,#443b27)'},
+    {name:'Limonada', icon:'🍋', group:'Sin alcohol', price:150, stock:30, tone:'light-dark(#ecedd4,#3c4127)'},
+    {name:'Agua mineral', icon:'💧', group:'Sin alcohol', price:100, stock:44, tone:'light-dark(#deece9,#2a4040)'},
+  ];
+  const grid = root.querySelector('.mp-products');
+  const lines = root.querySelector('.mp-lines');
+  const notice = root.querySelector('.mp-result');
+  const confirm = root.querySelector('.mp-confirm');
+  const order = new Map();
+  const design = { compact: false };
+  let category = 'Todas';
+  let receipt = 0;
+  const money = amount => '$ ' + amount.toLocaleString('es-UY');
+  function render() {
+    grid.dataset.compact = design.compact;
+    grid.innerHTML = products.map((p,i) => ({p,i})).filter(({p}) => category === 'Todas' || p.group === category)
+      .map(({p,i}) => '<button type="button" class="mp-product" data-add="' + i + '"' + ((order.get(i) || 0) >= p.stock ? ' disabled' : '') +
+        '><span class="mp-product-art" style="--mp-tone:' + p.tone + '" aria-hidden="true">' + p.icon +
+        '</span><span class="mp-product-info"><strong>' + p.name + '</strong><span class="mp-product-foot"><b>' +
+        money(p.price) + '</b><span class="mp-stock">' + p.stock + ' en stock</span></span></span></button>').join('');
+    root.querySelectorAll('[data-category]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === category)));
+    let total = 0;
+    let count = 0;
+    lines.innerHTML = Array.from(order, ([i,quantity]) => {
+      const p = products[i];
+      total += quantity * p.price;
+      count += quantity;
+      return '<div class="mp-line-item"><div><strong>' + p.name + '</strong><small>' + money(quantity*p.price) +
+        '</small></div><div class="mp-quantity"><button type="button" data-remove="' + i + '" aria-label="Quitar una unidad de ' +
+        p.name + '">−</button><span>' + quantity + '</span><button type="button" data-add="' + i + '" aria-label="Agregar una unidad de ' +
+        p.name + '"' + (quantity >= p.stock ? ' disabled' : '') + '>+</button></div></div>';
+    }).join('') || '<p class="mp-empty">Agregá productos para empezar.</p>';
+    root.querySelector('.mp-count').textContent = count + (count === 1 ? ' unidad' : ' unidades');
+    root.querySelector('.mp-value').textContent = money(total);
+    confirm.disabled = !count;
+    confirm.textContent = count ? 'Cobrar ' + money(total) : 'Confirmar cobro';
+    confirm.dataset.total = total;
+  }
+  root.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || button.disabled) return;
+    if (button.dataset.category) {
+      category = button.dataset.category;
+    } else if (button === confirm) {
+      for (const [i,quantity] of order) products[i].stock -= quantity;
+      order.clear();
+      notice.textContent = 'Venta simulada #' + (++receipt) + ' · ' + money(Number(confirm.dataset.total)) + ' en efectivo';
+    } else if (button.dataset.add !== undefined || button.dataset.remove !== undefined) {
+      const add = button.dataset.add !== undefined;
+      const i = Number(button.dataset.add ?? button.dataset.remove);
+      const quantity = (order.get(i) || 0) + (add ? 1 : -1);
+      if (quantity > 0) order.set(i, quantity);
+      else order.delete(i);
+      notice.textContent = '';
+    }
+    const focusSelector = button.classList.contains('mp-product') ? '.mp-product[data-add="' + button.dataset.add + '"]'
+      : button.dataset.remove !== undefined ? '.mp-quantity [data-remove="' + button.dataset.remove + '"]'
+      : button.dataset.add !== undefined ? '.mp-quantity [data-add="' + button.dataset.add + '"]' : null;
+    render();
+    if (focusSelector) {
+      const replacement = root.querySelector(focusSelector);
+      (replacement && !replacement.disabled ? replacement : root.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
+    }
+  });
+  render();
+  if (globalThis.Tweak) {
+    const tweak = new Tweak({container:root,onChange:render});
+    tweak.addToggle(design,'compact',{label:'Catálogo compacto'});
+  }
+})();
+</script>
