@@ -5,6 +5,7 @@ import { SaleError, type DatabaseClient, type DatabasePool } from './cash-sale.t
 type PasswordHasher = (password: string) => Promise<{ salt: Buffer; hash: Buffer }>;
 const uuid = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const membershipPath = new RegExp('^/admin/events/(' + uuid + ')/users/(' + uuid + ')$', 'i');
+const accessPath = new RegExp('^/admin/events/(' + uuid + ')/access$', 'i');
 const roles = new Set(['ADMIN', 'OPERATOR', 'VIEWER']);
 
 async function administrator(db: DatabaseClient, actor: string, lock = false) {
@@ -43,8 +44,9 @@ export function createAdminHandler({ pool, authenticate, hashPassword, onError }
   return async (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0] ?? '';
     const membership = membershipPath.exec(path);
+    const access = accessPath.exec(path);
     const createUser = path === '/admin/users';
-    if (!createUser && !membership) {
+    if (!createUser && !membership && !access) {
       reply(response, 404, { error: 'Ruta administrativa inexistente' });
       return;
     }
@@ -90,11 +92,21 @@ export function createAdminHandler({ pool, authenticate, hashPassword, onError }
         return;
       }
 
-      const [, eventId, userId] = membership!;
+      const eventId = (membership ?? access)![1];
       const role = body.role;
       if (typeof role !== 'string' || !roles.has(role)) throw new SaleError(400, 'Rol de evento inválido');
       const result = await transaction(pool, actor, async db => {
-        const event = await db.query('SELECT id FROM more_price.events WHERE id=$1 FOR KEY SHARE', [eventId]);
+        const event = await db.query(`SELECT e.id FROM more_price.events e JOIN more_price.event_users eu
+          ON eu.event_id=e.id WHERE e.id=$1 AND eu.user_id=$2 AND eu.role='ADMIN' FOR SHARE OF e,eu`, [eventId,actor]);
+        if (!event.rows.length) throw new SaleError(403, 'Se requiere administración de este evento');
+        let userId = membership?.[2];
+        if (!userId) {
+          if (typeof body.email !== 'string') throw new SaleError(400, 'Ingresá el correo del usuario');
+          const user = await db.query('SELECT id FROM more_price.users WHERE lower(email)=$1 AND status=\'ACTIVE\'', [body.email.trim().toLowerCase()]);
+          if (!user.rows.length) throw new SaleError(404, 'Primero creá el usuario con ese correo');
+          userId = String(user.rows[0].id);
+        }
+        if (userId === actor && role !== 'ADMIN') throw new SaleError(409, 'No podés quitarte tu propio acceso administrativo');
         const membershipLock = eventId.toLowerCase() + ':' + userId.toLowerCase();
         await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [membershipLock]);
         const user = await db.query('SELECT id FROM more_price.users WHERE id=$1 FOR KEY SHARE', [userId]);

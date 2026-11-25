@@ -1,0 +1,11 @@
+{
+  "conditions": [],
+  "parameters": {
+    "stock_alert_threshold": {
+      "defaultValue": { "value": "5" },
+      "description": "Existencias máximas que activan el aviso de stock bajo en el panel. Unidades por producto.",
+      "valueType": "NUMBER"
+    }
+  },
+  "parameterGroups": {}
+}

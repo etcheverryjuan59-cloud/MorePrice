@@ -1,0 +1,24 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { applicationPool } from './runtime.mjs';
+import { createApplicationHandler } from './auth-http.ts';
+
+const port = Number(process.env.PORT ?? 8791);
+const origin = process.env.MORE_PRICE_ORIGIN || 'http://127.0.0.1:' + port;
+const pool = applicationPool();
+const api = createApplicationHandler({pool,origin,allowLoopbackHttp:true,onError:console.error});
+const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',webp:'image/webp'};
+const assets = new Set(['index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
+const server = createServer(async (req,res) => {
+  const path = new URL(req.url,origin).pathname;
+  const name = path === '/' || path === '/app' ? 'index.html' : path.slice(1);
+  if (req.method !== 'GET' || !assets.has(name)) return api(req,res);
+  try {
+    const data = await readFile(new URL('../public/' + name,import.meta.url));
+    res.writeHead(200,{'Content-Type':types[name.split('.').pop()],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+    res.end(data);
+  } catch { res.writeHead(404).end(); }
+});
+server.listen(port,'127.0.0.1',() => console.log('MORE PRICE · ' + origin + '/app'));
+process.once('SIGTERM',() => server.close(() => pool.end()));
+

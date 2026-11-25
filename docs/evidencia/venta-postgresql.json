@@ -1,0 +1,26 @@
+{
+  "event": "01a210cd-4bdf-7079-b888-a31069160c0c",
+  "operation": "01a210cd-6afe-70e6-8140-25cb251e8c75",
+  "after": {
+    "operations": 1,
+    "sales": 1,
+    "payments": 1,
+    "cash_moves": 1,
+    "inventory_moves": 2,
+    "stock": 8,
+    "cash": 200
+  },
+  "concurrent": {
+    "operations": 2,
+    "sales": 2,
+    "payments": 2,
+    "cash_moves": 2,
+    "inventory_moves": 3,
+    "stock": 3,
+    "cash": 700
+  },
+  "rollback": "HTTP 500 antes del COMMIT, estado intacto",
+  "reader": "GET 200, venta/reposición/asignación 403",
+  "crossEvent": 403,
+  "changedKey": 409
+}

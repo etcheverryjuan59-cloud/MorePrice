@@ -1,3 +1,4 @@
+import { loadWorkspace } from './workspace.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SaleError, type DatabaseClient, type DatabasePool } from './cash-sale.ts';
 
@@ -121,7 +122,7 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
       const list = url.pathname === '/events';
-      const match = url.pathname.match(/^\/events\/([0-9a-f-]{36})\/(catalog|ledger)$/i);
+      const match = url.pathname.match(/^\/events\/([0-9a-f-]{36})\/(catalog|ledger|workspace)$/i);
       if (!list && (!match || !uuid.test(match[1]))) return reply(404, { error: 'Ruta inexistente' });
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
@@ -150,8 +151,9 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
         inTransaction = true;
         const { rows: [event] } = await db.query(memberEvents + ' AND e.id = $2', [actor, match[1]]);
         if (!event) throw new SaleError(403, 'Sin acceso a este evento');
-        const result = match[2] === 'catalog' ? await loadCatalog(db, event, actor)
+        const result = match[2] !== 'ledger' ? await loadCatalog(db, event, actor)
           : await loadLedger(db, match[1], productId, accountId);
+        if (match[2] === 'workspace') Object.assign(result, await loadWorkspace(db, match[1], actor));
         await db.query('COMMIT');
         inTransaction = false;
         reply(200, result);

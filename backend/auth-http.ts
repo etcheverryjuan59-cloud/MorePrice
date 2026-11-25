@@ -1,6 +1,6 @@
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { createServer, type IncomingMessage } from 'node:http';
+
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { DatabasePool } from './cash-sale.ts';
 import { createSalesHandler } from './sales-http.ts';
 import { createAdminHandler } from './admin-http.ts';
@@ -8,8 +8,6 @@ import { createCatalogHandler } from './catalog-http.ts';
 import { createRestockHandler } from './restock-http.ts';
 
 const cookieName = '__Host-more_price_session';
-const appFile = new URL('../../demo/more-price-prototipo.html', import.meta.url);
-const productArtFile = new URL('../../demo/bar-productos.webp', import.meta.url);
 const sessionHours = 8;
 const windowMs = 15 * 60 * 1000;
 const dummySalt = randomBytes(16);
@@ -79,7 +77,7 @@ export async function setUserPassword(pool: DatabasePool, userId: string, passwo
   }
 }
 
-export function createApplicationServer({ pool, origin, onError, allowLoopbackHttp = false }: {
+export function createApplicationHandler({ pool, origin, onError, allowLoopbackHttp = false }: {
   pool: DatabasePool; origin: string; allowLoopbackHttp?: boolean; onError?(error: unknown): void;
 }) {
   const publicUrl = new URL(origin);
@@ -129,7 +127,7 @@ export function createApplicationServer({ pool, origin, onError, allowLoopbackHt
   const restock = createRestockHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
-  return createServer(async (request, response) => {
+  return async (request: IncomingMessage, response: ServerResponse) => {
     const reply = (status: number, body: object) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
@@ -141,26 +139,7 @@ export function createApplicationServer({ pool, origin, onError, allowLoopbackHt
         reply(403, { error: 'Origen no permitido' });
         return;
       }
-      if (request.method === 'GET' && path === '/app') {
-        const html = await readFile(appFile);
-        const scripts = Array.from(html.toString('utf8').matchAll(/<script>([\s\S]*?)<\/script>/gi), match => {
-          const source = match[1].replace(/\r\n?/g, '\n');
-          return "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
-        });
-        response.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; script-src " + (scripts.join(' ') || "'none'") + "; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-        });
-        response.end(html);
-        return;
-      }
-      if (request.method === 'GET' && path === '/bar-productos.webp') {
-        const art = await readFile(productArtFile);
-        response.writeHead(200, { 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' });
-        response.end(art);
-        return;
-      }
-      if (path === '/events' || (path && /^\/events\/[^/]+\/(catalog|ledger)$/.test(path))) {
+      if (path === '/events' || (path && /^\/events\/[^/]+\/(catalog|ledger|workspace)$/.test(path))) {
         await catalog(request, response);
         return;
       }
@@ -266,5 +245,9 @@ export function createApplicationServer({ pool, origin, onError, allowLoopbackHt
       if (!response.headersSent) reply(500, { error: 'No se pudo procesar la solicitud' });
       onError?.(error);
     }
-  });
+  };
+}
+
+export function createApplicationServer(options: Parameters<typeof createApplicationHandler>[0]) {
+  return createServer(createApplicationHandler(options));
 }
