@@ -17,7 +17,7 @@ const memberEvents = `
   JOIN more_price.events e ON e.id = eu.event_id
   WHERE eu.user_id = $1 AND u.status = 'ACTIVE'`;
 
-async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, userId: string) {
+async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, userId: string, includeSummary = true) {
   const args = [event.id];
   const products = await db.query(`
     SELECT ep.product_id AS id, p.name, p.unit, ep.sale_price AS price, ep.currency,
@@ -40,6 +40,7 @@ async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, u
     FROM more_price.accounts a JOIN more_price.financial_states f ON f.account_id = a.id
     WHERE a.event_id = $1 AND a.type = 'CASH' AND a.status = 'ACTIVE'
     ORDER BY a.name, a.id`, args);
+  if (!includeSummary) return { event, userId, products: products.rows, accounts: accounts.rows };
   const byCurrency = await db.query(`
     SELECT s.currency, count(*)::text AS "salesCount", sum(s.total)::text AS "salesAmount"
     FROM more_price.sales s JOIN more_price.operations o ON o.id = s.operation_id
@@ -151,7 +152,7 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
         inTransaction = true;
         const { rows: [event] } = await db.query(memberEvents + ' AND e.id = $2', [actor, match[1]]);
         if (!event) throw new SaleError(403, 'Sin acceso a este evento');
-        const result = match[2] !== 'ledger' ? await loadCatalog(db, event, actor)
+        const result = match[2] !== 'ledger' ? await loadCatalog(db, event, actor, match[2] === 'catalog')
           : await loadLedger(db, match[1], productId, accountId);
         if (match[2] === 'workspace') Object.assign(result, await loadWorkspace(db, match[1], actor));
         await db.query('COMMIT');

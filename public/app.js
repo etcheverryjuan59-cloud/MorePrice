@@ -54,7 +54,10 @@ document.addEventListener('click',async e=>{
  try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:[...cart].reduce((t,[id,q])=>t+Number(s.w.products.find(p=>p.id===id).price)*q,0).toFixed(4),items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
  localStorage.setItem(storage(),JSON.stringify({pending}));render();
  receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();notify('');
- }catch(err){if(err.status===409){localStorage.removeItem(storage());pending=null;}notify(err.message);}finally{busy=false;render();}}
+ }catch(err){
+   if(err.status===409){localStorage.removeItem(storage());pending=null;}
+   notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
+ }finally{busy=false;render();}}
  }catch(err){notify(err.message);}
 });
 document.addEventListener('change',e=>{if(e.target.id==='period'){url.searchParams.set('periodo',e.target.value);url.searchParams.delete('filtro');location.href=url.href;}});

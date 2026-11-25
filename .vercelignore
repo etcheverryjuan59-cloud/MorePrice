@@ -1,0 +1,14 @@
+.git/
+node_modules/
+backend/node_modules/
+tests/
+docs/
+database/
+firebase/
+*.ps1
+backend/*.ps1
+backend/*.md
+backend/run-*.mjs
+backend/verify-*.mjs
+backend/seed-*.mjs
+backend/bootstrap-admin*

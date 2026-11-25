@@ -1,0 +1,35 @@
+{
+  "event": "01a2123f-5bc4-7ad9-b285-7e94b2a61b9f",
+  "operation": "01a21240-aabd-796e-9a05-078e9880bcb6",
+  "sale": "01a21240-ab5b-7daf-b45b-65753cfd6971",
+  "total": "200.0000",
+  "currency": "UYU",
+  "stock": [
+    10,
+    8
+  ],
+  "verified": [
+    "Autorización desde UI",
+    "Venta táctil",
+    "Pérdida de respuesta después del COMMIT",
+    "Recarga y reintento con la misma clave y venta",
+    "Actualización del organizador sin recargar",
+    "Detalle de operación y caja",
+    "Consulta de lector y restricción POS"
+  ],
+  "viewports": {
+    "escritorio": [
+      1440,
+      960
+    ],
+    "tablet": [
+      834,
+      1112
+    ],
+    "movil": [
+      390,
+      844
+    ]
+  },
+  "browser": "158.0.4370.33"
+}
