@@ -1,0 +1,44 @@
+/* Base propuesta a partir de muestras RGB. No es un CSS extraído del diseño original. */
+:root {
+  --pool-bg: #000000;
+  --pool-bg-pos: #020307;
+  --pool-card-top: #151821;
+  --pool-card: #090e12;
+  --pool-card-bottom: #05090d;
+  --pool-border: #393b43;
+  --pool-sidebar-top: #12011b;
+  --pool-sidebar-mid: #15001f;
+  --pool-sidebar-bottom: #220132;
+  --pool-green-bright: #00ff9d;
+  --pool-green-top: #1ef7a5;
+  --pool-green-mint: #0cf897;
+  --pool-green-mid: #00e680;
+  --pool-green-bottom: #00d366;
+  --pool-green-area: #00c168;
+  --pool-green-halo: #14cf7e;
+  --pool-point: #fefdfc;
+  --pool-purple-bright: #9f15ed;
+  --pool-purple-mid: #8705c3;
+  --pool-purple-dark: #5c0189;
+  --pool-purple-deep: #36015c;
+  --pool-visa-bg: #182ba4;
+  --pool-mastercard-bg: #2d162d;
+  --pool-mp-bg: #023b5c;
+  --pool-oca-bg: #450c9a;
+  /* Estimaciones de implementación, revisar por comparación visual */
+  --pool-text: #f5f5f5;
+  --pool-text-secondary: #d4d4d4;
+  --pool-chart-purple: #c727ef;
+  --pool-chart-cyan: #00cfee;
+  --pool-chart-yellow: #f5d31c;
+  --pool-chart-gray: #9ca0ab;
+  --pool-radius-card: 16px;
+  --pool-gap: 15px;
+  --pool-sidebar-width: 264px;
+  --pool-pos-width: 420px;
+  --pool-topbar-height: 58px;
+  --pool-font: 'Noto Sans', 'Lato', system-ui, sans-serif;
+  --pool-checkout-gradient: linear-gradient(180deg, #1ef7a5 0%, #0cf897 20%, #00e680 54%, #00d366 100%);
+  --pool-active-gradient: linear-gradient(100deg, #9f15ed 0%, #8705c3 23%, #5c0189 56%, #36015c 100%);
+  --pool-card-gradient: linear-gradient(160deg, #151821 0%, #090e12 32%, #05090d 75%, #020307 100%);
+}

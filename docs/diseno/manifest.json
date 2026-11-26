@@ -1,0 +1,335 @@
+{
+  "fuente": "assets/referencia/pantalla-original.png",
+  "resolucion": [
+    1672,
+    941
+  ],
+  "convencion": "x0,y0,x1,y1; origen arriba izquierda; extremo derecho/inferior excluido",
+  "crops": {
+    "referencia/sidebar-completo.png": {
+      "rect_xyxy_exclusive": [
+        0,
+        0,
+        264,
+        941
+      ],
+      "size": [
+        264,
+        941
+      ],
+      "uso": "referencia con texto; no usar como menú funcional"
+    },
+    "referencia/banner-completo.png": {
+      "rect_xyxy_exclusive": [
+        264,
+        58,
+        1252,
+        215
+      ],
+      "size": [
+        988,
+        157
+      ],
+      "uso": "banner exacto con marca y metadatos incrustados"
+    },
+    "branding/banner-superior.png": {
+      "rect_xyxy_exclusive": [
+        264,
+        58,
+        1252,
+        166
+      ],
+      "size": [
+        988,
+        108
+      ],
+      "uso": "arte exacto, marca incluida, sin fecha ni ubicación"
+    },
+    "branding/sidebar-publico.png": {
+      "rect_xyxy_exclusive": [
+        0,
+        537,
+        263,
+        787
+      ],
+      "size": [
+        263,
+        250
+      ],
+      "uso": "escena original de público, sin botones ni rótulos"
+    },
+    "branding/sidebar-logo.png": {
+      "rect_xyxy_exclusive": [
+        39,
+        17,
+        250,
+        117
+      ],
+      "size": [
+        211,
+        100
+      ],
+      "uso": "marca original, isotipo y eslogan, fondo incluido"
+    },
+    "branding/banner-logo.png": {
+      "rect_xyxy_exclusive": [
+        297,
+        87,
+        611,
+        162
+      ],
+      "size": [
+        314,
+        75
+      ],
+      "uso": "marca y eslogan originales, fondo incluido"
+    },
+    "productos/agua-mineral.png": {
+      "rect_xyxy_exclusive": [
+        1276,
+        168,
+        1459,
+        241
+      ],
+      "size": [
+        183,
+        73
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-agua-mineral.png": {
+      "rect_xyxy_exclusive": [
+        1273,
+        165,
+        1462,
+        305
+      ],
+      "size": [
+        189,
+        140
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "productos/aperol-spritz.png": {
+      "rect_xyxy_exclusive": [
+        1475,
+        168,
+        1657,
+        241
+      ],
+      "size": [
+        182,
+        73
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-aperol-spritz.png": {
+      "rect_xyxy_exclusive": [
+        1472,
+        165,
+        1660,
+        305
+      ],
+      "size": [
+        188,
+        140
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "productos/cerveza-rubia.png": {
+      "rect_xyxy_exclusive": [
+        1276,
+        315,
+        1459,
+        384
+      ],
+      "size": [
+        183,
+        69
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-cerveza-rubia.png": {
+      "rect_xyxy_exclusive": [
+        1273,
+        312,
+        1462,
+        445
+      ],
+      "size": [
+        189,
+        133
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "productos/fernet-cola.png": {
+      "rect_xyxy_exclusive": [
+        1475,
+        315,
+        1657,
+        384
+      ],
+      "size": [
+        182,
+        69
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-fernet-cola.png": {
+      "rect_xyxy_exclusive": [
+        1472,
+        312,
+        1660,
+        445
+      ],
+      "size": [
+        188,
+        133
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "productos/gin-tonic.png": {
+      "rect_xyxy_exclusive": [
+        1276,
+        456,
+        1459,
+        515
+      ],
+      "size": [
+        183,
+        59
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-gin-tonic.png": {
+      "rect_xyxy_exclusive": [
+        1273,
+        453,
+        1462,
+        579
+      ],
+      "size": [
+        189,
+        126
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "productos/limonada.png": {
+      "rect_xyxy_exclusive": [
+        1475,
+        456,
+        1657,
+        515
+      ],
+      "size": [
+        182,
+        59
+      ],
+      "uso": "recorte exacto del trago y su iluminación, sin texto de producto"
+    },
+    "referencia/tarjeta-limonada.png": {
+      "rect_xyxy_exclusive": [
+        1472,
+        453,
+        1660,
+        579
+      ],
+      "size": [
+        188,
+        126
+      ],
+      "uso": "tarjeta completa con datos y botón, solo referencia"
+    },
+    "pagos/visa.png": {
+      "rect_xyxy_exclusive": [
+        1286,
+        804,
+        1368,
+        854
+      ],
+      "size": [
+        82,
+        50
+      ],
+      "uso": "botón completo original, con fondo, logo y borde de referencia"
+    },
+    "pagos/mastercard.png": {
+      "rect_xyxy_exclusive": [
+        1373,
+        804,
+        1451,
+        854
+      ],
+      "size": [
+        78,
+        50
+      ],
+      "uso": "botón completo original, con fondo, logo y borde de referencia"
+    },
+    "pagos/mercado-pago.png": {
+      "rect_xyxy_exclusive": [
+        1454,
+        804,
+        1567,
+        854
+      ],
+      "size": [
+        113,
+        50
+      ],
+      "uso": "botón completo original, con fondo, logo y borde de referencia"
+    },
+    "pagos/oca.png": {
+      "rect_xyxy_exclusive": [
+        1572,
+        804,
+        1651,
+        854
+      ],
+      "size": [
+        79,
+        50
+      ],
+      "uso": "botón completo original, con fondo, logo y borde de referencia"
+    },
+    "alertas/aperol-spritz.png": {
+      "rect_xyxy_exclusive": [
+        917,
+        421,
+        996,
+        472
+      ],
+      "size": [
+        79,
+        51
+      ],
+      "uso": "miniatura de alerta recortada de referencia"
+    },
+    "alertas/cerveza-rubia.png": {
+      "rect_xyxy_exclusive": [
+        917,
+        476,
+        996,
+        526
+      ],
+      "size": [
+        79,
+        50
+      ],
+      "uso": "miniatura de alerta recortada de referencia"
+    },
+    "alertas/gin-tonic.png": {
+      "rect_xyxy_exclusive": [
+        917,
+        531,
+        996,
+        582
+      ],
+      "size": [
+        79,
+        51
+      ],
+      "uso": "miniatura de alerta recortada de referencia"
+    }
+  }
+}
