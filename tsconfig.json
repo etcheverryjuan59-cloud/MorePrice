@@ -2,6 +2,7 @@
   "extends": "./backend/tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
+    "rewriteRelativeImportExtensions": true,
     "checkJs": false
   },
   "include": ["api/*.ts", "backend/*.ts", "backend/runtime.mjs", "backend/local-pool.mjs"]
