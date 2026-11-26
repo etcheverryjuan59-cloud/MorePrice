@@ -18,6 +18,6 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar la base de prueba.' }
 }
 . (Join-Path $qa 'use-qa.ps1')
-$env:PORT='8791'
-$env:MORE_PRICE_ORIGIN='http://127.0.0.1:8791'
+$env:PORT='8795'
+$env:MORE_PRICE_ORIGIN='http://127.0.0.1:8795'
 & node --experimental-transform-types (Join-Path $PSScriptRoot 'backend/start.mjs')

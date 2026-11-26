@@ -7,12 +7,12 @@ const port = Number(process.env.PORT ?? 8791);
 const origin = process.env.MORE_PRICE_ORIGIN || 'http://127.0.0.1:' + port;
 const pool = applicationPool();
 const api = createApplicationHandler({pool,origin,allowLoopbackHttp:true,onError:console.error});
-const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',webp:'image/webp'};
-const assets = new Set(['index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
+const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
+const assets = new Set(['pool/font/noto-latin.woff2','pool.css','pool.js','index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,origin).pathname;
   const name = path === '/' || path === '/app' ? 'index.html' : path.slice(1);
-  if (req.method !== 'GET' || !assets.has(name)) return api(req,res);
+  if (req.method !== 'GET' || (!assets.has(name) && !/^pool\/(branding|productos|alertas|pagos)\/[a-z-]+\.png$/.test(name))) return api(req,res);
   try {
     const data = await readFile(new URL('../public/' + name,import.meta.url));
     res.writeHead(200,{'Content-Type':types[name.split('.').pop()],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
