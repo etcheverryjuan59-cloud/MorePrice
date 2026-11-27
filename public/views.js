@@ -63,11 +63,19 @@ export function operation(s,o){
  return '<p class="eyebrow">'+esc(s.w.event.name)+'</p><h2>'+esc(text)+'</h2><p>'+esc(o.operator)+' · '+date(o.at)+' · '+time(o.at)+'</p><p class="ref">'+esc(o.id)+'</p><p>'+esc(o.reason)+'</p>'+(o.saleId?section('Venta · '+money(o.total,o.currency),table(['Producto','Cantidad','Precio','Importe'],o.items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+n(i.quantity)+'</td><td>'+n(i.price)+'</td><td>'+n(i.amount)+'</td></tr>'))):'')+(o.payments.length?section('Cobros',o.payments.map(p=>'<p>'+esc(methods[p.method]||p.method)+' · '+money(p.amount,p.currency)+' · Confirmado</p><p class="ref">'+esc(p.id)+'</p>').join('')):'')+(o.stock.length?section('Movimiento de stock',table(['Producto','Anterior','Cambio','Posterior'],o.stock.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+n(m.before)+'</td><td>'+n(m.delta)+'</td><td>'+n(m.after)+'</td></tr>'))):'')+(o.cash.length?section('Movimiento de caja',table(['Cuenta','Anterior','Cambio','Posterior'],o.cash.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+money(m.before,m.currency)+'</td><td>'+money(m.delta,m.currency)+'</td><td>'+money(m.after,m.currency)+'</td></tr>'))):'');
 }
 export function inventory(s){
- return '<section class="panel">'+header('Existencias del evento')+table(['Producto','Stock actual','Precio','Historial'],s.w.products.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+n(p.quantity)+' ud.</td><td>'+money(p.price,p.currency)+'</td><td><button class="linkbtn" data-product="'+p.id+'">Ver producto</button></td></tr>'))+'</section>';
+ return '<section class="panel">'+header('Existencias del evento')+table(['Producto','Stock actual','Precio','Historial'],s.w.products.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+n(p.quantity)+' ud.</td><td>'+money(p.price,p.currency)+'</td><td><button class="linkbtn" data-product="'+p.id+'">'+(s.w.event.role==='ADMIN' && s.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button></td></tr>'))+'</section>';
+}
+function stockForm(productId, request) {
+ const locked = request ? ' readonly' : '';
+ return '<form id="restock" data-id="'+productId+'" class="form section-spacer"><h3>Registrar reposición</h3>'+
+   '<label>Unidades<input name="quantity" type="number" min="0.001" step="0.001" value="'+esc(request?.body.quantity)+'"'+locked+' required></label>'+
+   '<label>Motivo<input name="reason" maxlength="250" value="'+esc(request?.body.reason)+'"'+locked+' required></label>'+
+   '<p role="status">'+(request?'Hay una reposición pendiente de confirmación. Podés recuperar su comprobante.':'')+'</p>'+
+   '<button class="btn">'+(request?'Recuperar confirmación':'Confirmar reposición')+'</button></form>';
 }
 export function productDetail(s,p){
  const rows=s.w.operations.flatMap(o=>o.stock.filter(m=>m.id===p.id).map(m=>({o,m}))).sort((a,b)=>Number(b.m.sequence)-Number(a.m.sequence));
- return '<p class="eyebrow">Inventario actual</p><h2>'+esc(p.name)+'</h2><p>'+n(p.quantity)+' unidades · '+money(p.price,p.currency)+'</p>'+section('Historial completo',table(['Operación','Antes','Cambio','Después',''],rows.map(({o,m})=>'<tr><td>'+esc(kinds[o.type]||o.type)+'</td><td>'+n(m.before)+'</td><td>'+n(m.delta)+'</td><td>'+n(m.after)+'</td><td>'+opButton(o)+'</td></tr>')))+(s.w.event.role==='ADMIN'?'<form id="restock" data-id="'+p.id+'" class="form section-spacer"><h3>Registrar reposición</h3><label>Unidades<input name="quantity" type="number" min="0.001" step="0.001" required></label><label>Motivo<input name="reason" maxlength="250" required></label><button class="btn">Confirmar reposición</button></form>':'');
+ return '<p class="eyebrow">Inventario actual</p><h2>'+esc(p.name)+'</h2><p>'+n(p.quantity)+' unidades · '+money(p.price,p.currency)+'</p>'+section('Historial completo',table(['Operación','Antes','Cambio','Después',''],rows.map(({o,m})=>'<tr><td>'+esc(kinds[o.type]||o.type)+'</td><td>'+n(m.before)+'</td><td>'+n(m.delta)+'</td><td>'+n(m.after)+'</td><td>'+opButton(o)+'</td></tr>')))+(s.w.event.role==='ADMIN'?stockForm(p.id,s.stockReceipts[p.id]):'');
 }
 export function ledger(s){
  const isCash=s.view==='caja',full=isCash&&s.filter==='saldo';

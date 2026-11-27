@@ -11,4 +11,7 @@ test-results/
 
 
 .vercel
-.env*
+
+*.dump
+*.pem
+*.key

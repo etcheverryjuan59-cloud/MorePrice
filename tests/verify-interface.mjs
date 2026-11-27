@@ -16,6 +16,10 @@ const salePath = '/events/'+fixture.eventId+'/sales/cash';
 await mkdir(evidence,{recursive:true});
 async function signIn(role, touch = false) {
   const context = await browser.newContext({viewport:{width:1440,height:960},locale:'es-UY',hasTouch:touch});
+  if (process.env.MORE_PRICE_PREVIEW_COOKIE) {
+    await context.addCookies([{name:'_vercel_jwt',value:process.env.MORE_PRICE_PREVIEW_COOKIE,
+      url:origin.origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
+  }
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror',error=>errors.push(error.message));
@@ -115,8 +119,52 @@ try {
   const forbidden=new URL(eventUrl);forbidden.searchParams.set('vista','venta');
   await viewer.goto(forbidden.href);
   await viewer.getByText('Permiso insuficiente.').waitFor();
+  await admin.getByRole('link',{name:'Inventario',exact:true}).click();
+  const waterRow=admin.getByRole('row').filter({hasText:'Agua mineral'});
+  await waterRow.getByRole('button',{name:'Ver producto'}).click();
+  const form=admin.locator('#restock');
+  await form.getByLabel('Unidades').fill('3.250');
+  await form.getByLabel('Motivo').fill('Reposición de prueba de la barra');
+  const receiptPath='/events/'+fixture.eventId+'/inventory/receipts';
+  let receiptKey, firstReceipt;
+  await admin.route('**'+receiptPath,async route=>{
+    if (receiptKey) return route.continue();
+    receiptKey=route.request().headers()['idempotency-key'];
+    assert.ok(receiptKey);
+    const saved=await route.fetch();
+    assert.equal(saved.status(),200);
+    firstReceipt=await saved.json();
+    await route.abort('connectionreset');
+  });
+  await form.getByRole('button',{name:'Confirmar reposición'}).click();
+  await form.getByRole('button',{name:'Recuperar confirmación'}).waitFor();
+  await admin.reload();
+  await waterRow.getByRole('button',{name:'Recuperar reposición'}).click();
+  assert.equal(await form.getByLabel('Unidades').inputValue(),'3.250');
+  assert.equal(await form.getByLabel('Motivo').isEditable(),false);
+  const [confirmed]=await Promise.all([
+    admin.waitForResponse(r=>new URL(r.url()).pathname===receiptPath),
+    form.getByRole('button',{name:'Recuperar confirmación'}).click(),
+  ]);
+  assert.equal(confirmed.status(),200);
+  assert.equal(confirmed.request().headers()['idempotency-key'],receiptKey);
+  assert.deepEqual(await confirmed.json(),firstReceipt);
+  assert.deepEqual([firstReceipt.quantityBefore,firstReceipt.quantityAfter],['8.000','11.250']);
+  await waterRow.getByText('11,25 ud.').waitFor();
+  const snapshot=await admin.evaluate(async path=>{
+    const res=await fetch(path);
+    if(!res.ok)throw new Error('Falló la lectura del inventario');
+    return res.json();
+  },'/events/'+fixture.eventId+'/workspace');
+  const restocks=snapshot.operations.filter(o=>o.type==='STOCK_RECEIPT');
+  assert.equal(restocks.length,1);
+  assert.equal(restocks[0].id,firstReceipt.operationId);
+  assert.equal(restocks[0].stock.length,1);
+  assert.equal(restocks[0].cash.length,0);
+  const saleAccount=snapshot.operations.find(o=>o.id===firstSale.operationId).payments[0].accountId;
+  assert.equal(snapshot.accounts.find(a=>a.id===saleAccount).balance,'200.0000');
   assert.deepEqual(errors,[]);
-  const result={event:fixture.eventId,operation:firstSale.operationId,sale:firstSale.saleId,total:firstSale.total,currency:firstSale.currency,stock:[10,8],verified:['Autorización desde UI','Venta táctil','Pérdida de respuesta después del COMMIT','Recarga y reintento con la misma clave y venta','Actualización del organizador sin recargar','Detalle de operación y caja','Consulta de lector y restricción POS'],viewports:sizes,browser:browser.version()};
+  const result={event:fixture.eventId,operation:firstSale.operationId,sale:firstSale.saleId,total:firstSale.total,currency:firstSale.currency,stock:[10,8,11.25],restock:firstReceipt.operationId,verified:['Autorización desde UI','Venta táctil','Pérdida de respuesta después del COMMIT','Recarga y reintento con la misma clave y venta','Actualización del organizador sin recargar','Detalle de operación y caja','Consulta de lector y restricción POS','Reposición fraccionaria recuperada al recargar, con un movimiento y sin alterar caja'],viewports:sizes,browser:browser.version()};
   await writeFile(resolve(evidence,'interfaz.json'),JSON.stringify(result,null,2)+'\n');
   console.log(JSON.stringify(result));
 } finally {

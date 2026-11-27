@@ -50,6 +50,7 @@ async function load(){
  try{
  if(!event){root.innerHTML=view.picker((await api('/events')).events);return;}
  s.w=await api('/events/'+event+'/workspace');s.stale=false;
+ s.stockReceipts=JSON.parse(sessionStorage.getItem(storage()+':restocks')||'{}');
  const saved=JSON.parse(localStorage.getItem(storage())||'{}');pending=saved.pending;receipt=saved.receipt;
  const draft=JSON.parse(sessionStorage.getItem(storage()+':draft')||'[]');
  if(!cart.size&&!receipt)for(const [id,q] of draft)if(wellFormedDraft(id,q))cart.set(id,q);
@@ -88,12 +89,45 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{if(['period','banner-period'].includes(e.target.id)){url.searchParams.set('periodo',e.target.value);url.searchParams.delete('filtro');location.href=url.href;}});
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;render();const field=document.querySelector('#search');field.focus();field.setSelectionRange(query.length,query.length);}});
+async function submitRestock(form, body) {
+ const productId = form.dataset.id;
+ const store = storage()+':restocks';
+ const request = s.stockReceipts[productId] || {key:crypto.randomUUID(),body:{...body,productId}};
+ s.stockReceipts[productId] = request;
+ sessionStorage.setItem(store, JSON.stringify(s.stockReceipts));
+ const status = form.querySelector('[role=status]');
+ const inputs = [form.elements.quantity, form.elements.reason];
+ for (const input of inputs) input.readOnly = true;
+ status.textContent = 'Consultando la confirmación…';
+ let result;
+ try {
+   result = await api('/events/'+event+'/inventory/receipts','POST',request.body,request.key);
+ } catch (err) {
+   if ([400,404,409,413].includes(err.status)) {
+     delete s.stockReceipts[productId];
+     sessionStorage.setItem(store, JSON.stringify(s.stockReceipts));
+     for (const input of inputs) input.readOnly = false;
+     form.querySelector('button').textContent = 'Confirmar reposición';
+     status.textContent = err.message;
+   } else {
+     form.querySelector('button').textContent = 'Recuperar confirmación';
+     status.textContent = 'Quedó pendiente la confirmación. Reintentá con las mismas unidades y motivo.';
+   }
+   render();
+   return;
+ }
+ delete s.stockReceipts[productId];
+ sessionStorage.setItem(store, JSON.stringify(s.stockReceipts));
+ if (form.isConnected && dialog.open) dialog.close();
+ await load();
+ notify('Reposición confirmada · '+view.n(result.quantityBefore)+' → '+view.n(result.quantityAfter)+' unidades');
+}
 document.addEventListener('submit',async e=>{
- e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button');submit.disabled=true;
+ e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button');if(submit.disabled)return;submit.disabled=true;
  try{if(form.id==='login'){await api('/auth/login','POST',body);await load();}
  if(form.id==='access'){await api('/admin/events/'+event+'/access','PUT',body);await load();notify('Acceso guardado');}
  if(form.id==='newuser'){await api('/admin/users','POST',body);form.reset();notify('Usuario creado. Asignale acceso al evento.');}
- if(form.id==='restock'){form.dataset.key ||= crypto.randomUUID();await api('/events/'+event+'/inventory/receipts','POST',{...body,productId:form.dataset.id},form.dataset.key);dialog.close();await load();notify('Reposición confirmada');}
+ if(form.id==='restock')await submitRestock(form,body);
  }catch(err){notify(err.message);}finally{submit.disabled=false;}
 });
 await load();

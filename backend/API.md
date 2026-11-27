@@ -1,12 +1,12 @@
 # API de ventas en efectivo
 
-`createSalesServer({ pool, authenticate })` crea un servidor HTTP de Node.js. El proceso que lo integra debe proporcionar un pool de PostgreSQL y un autenticador Bearer que valide las credenciales y devuelva el UUID del usuario autenticado, o `null` cuando las credenciales no sean válidas. La selección del proveedor o del mecanismo de autenticación de MORE PRICE sigue pendiente.
+El navegador inicia sesión en `POST /auth/login`. La aplicación identifica al usuario mediante la cookie de sesión y verifica su rol en cada evento. El adaptador independiente `createSalesServer({ pool, authenticate })` admite un autenticador Bearer para las pruebas del servicio.
 
 ## POST /events/{eventId}/sales/cash
 
 Cabeceras requeridas
 
-- `Authorization: Bearer <credencial válida>`
+- Cookie de sesión vigente y cabecera `Origin` del origen exacto de la aplicación.
 - `Idempotency-Key: <clave única por evento>`
 - `Content-Type: application/json`
 
@@ -16,12 +16,19 @@ La venta confirmada y su reintento equivalente devuelven HTTP 200 y el mismo obj
 
 La ruta requiere el esquema v0.1 y la migración v0.2. El servicio controla la transacción y los permisos del evento.
 
-## Rutas de lectura para la interfaz (propuestas, sin probar contra PostgreSQL 18)
+## Reposición de inventario
+
+`POST /events/{eventId}/inventory/receipts` requiere administración del evento, sesión, origen y clave de idempotencia. El cuerpo incluye `productId`, `quantity` como cadena decimal positiva de hasta tres decimales y `reason`. La respuesta incluye `operationId`, `movementId`, `quantityBefore`, `quantityAdded` y `quantityAfter`. Un reintento equivalente recupera la operación original. El ingreso queda enlazado al historial de inventario y conserva el saldo de caja.
+
+## Rutas de lectura de la aplicación
 
 Requieren sesión activa y cualquier rol del evento (ADMIN, OPERATOR o VIEWER). Código en `catalog-http.ts`.
 
+- `GET /events` lista los eventos a los que tiene acceso el usuario.
+- `GET /events/{eventId}/workspace` reúne el catálogo, las cajas, los movimientos y la identidad para el panel. Selecciona los datos en una transacción de lectura consistente.
 - `GET /events/{eventId}/catalog`: evento, productos activos con precio y stock, y cajas en efectivo con saldo. Importes y cantidades como cadenas decimales.
 - `GET /events/{eventId}/ledger?productId=&accountId=`: movimientos de inventario del producto y de la cuenta, con saldo anterior y posterior, operación, usuario y hora. Hasta 100, del más antiguo al más reciente.
-- `GET /app`: sirve `demo/more-price-prototipo.html` con una política CSP restrictiva. Con `?evento=<uuid>` la interfaz usa estas rutas y la venta en efectivo reales.
 
 Sin sesión devuelven 401, sin rol en el evento 403.
+
+La página de entrada `GET /app` sirve `public/index.html` y abre el formulario de acceso o la aplicación. La comprobación de disponibilidad local está en `GET /ready`.

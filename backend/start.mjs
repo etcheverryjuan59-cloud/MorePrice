@@ -11,6 +11,16 @@ const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'applic
 const assets = new Set(['pool/font/noto-latin.woff2','pool.css','pool.js','index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,origin).pathname;
+  if (req.method === 'GET' && path === '/ready') {
+    // Check the same pool and schema that serve the browser, including on an empty database.
+    try {
+      await pool.query('SELECT 1 FROM more_price.events LIMIT 1');
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end('{"ready":true}');
+    } catch {
+      res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'}).end('{"ready":false}');
+    }
+    return;
+  }
   const name = path === '/' || path === '/app' ? 'index.html' : path.slice(1);
   if (req.method !== 'GET' || (!assets.has(name) && !/^pool\/(branding|productos|alertas|pagos)\/[a-z-]+\.png$/.test(name))) return api(req,res);
   try {
