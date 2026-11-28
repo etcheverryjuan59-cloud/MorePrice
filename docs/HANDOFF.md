@@ -1,0 +1,80 @@
+# HANDOFF — MORE PRICE
+
+Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
+anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
+
+## Estado de referencia
+
+| Dato | Valor |
+|---|---|
+| Repositorio | https://github.com/etcheverryjuan59-cloud/MorePrice (público por decisión del titular, 28/11/2026) |
+| Rama estable | `main` |
+| Último commit de `main` al crear este documento | `c272902` (27/11/2026) |
+| Etiquetas de referencia | `v0.1.0-local-verificada`, `v0.1.1-local-verificada` |
+| Estado funcional | Ver [PROJECT_STATE.md](../PROJECT_STATE.md) |
+| Diseño | PoolXParty aprobado y congelado (ver [AGENTS.md](../AGENTS.md)) |
+
+## Quién trabaja y con qué recursos
+
+| Agente | Entorno | Puede ejecutar pruebas | Limitaciones |
+|---|---|---|---|
+| Codex | Computadora de Juan (Node 24, PostgreSQL 18.7, Edge) | Sí, contra PostgreSQL local y navegador | Sujeto a su límite de uso |
+| Claude | Chat de claude.ai con GitHub conectado | No contra PostgreSQL 18 de Juan; el entorno de Claude no tiene la base ni Node 24 | Todo lo que no se ejecutó se marca como no probado |
+
+Lo que Claude cambia sin ejecutarlo queda como **pendiente de verificación local** hasta que Codex o
+Juan lo prueben y lo registren acá.
+
+## Etiquetas de verificación
+
+Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y en esta tabla:
+
+- **Verificado local**: ejecutado contra PostgreSQL y/o navegador, con resultado registrado.
+- **Revisado estáticamente**: leído y razonado, sin ejecutar.
+- **Sin probar**: escrito, sin revisión ni ejecución.
+
+## Registro de sesiones
+
+| Fecha (UTC) | Agente | Rama | Resumen | Verificación |
+|---|---|---|---|---|
+| 2026-11-27 | Codex | `main` | Consolidación en GitHub, directriz de continuidad, versiones `v0.1.x` | Verificado local (según PROJECT_STATE.md) |
+| 2026-11-28 | Claude | `claude/coordinacion-codex` | Protocolo de coordinación, HANDOFF.md y CLAUDE.md. Solo documentación | No aplica (sin código) |
+
+## Ramas y trabajo en curso
+
+Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
+incompatibles.
+
+| Rama | Agente | Archivos en edición | Estado |
+|---|---|---|---|
+| `claude/coordinacion-codex` | Claude | `docs/HANDOFF.md`, `AGENTS.md`, `CLAUDE.md` | Pull request abierto |
+
+## Cómo iniciar el proyecto
+
+Según [README.md](../README.md):
+
+- Demo local en Windows: `Abrir-MORE-PRICE.cmd`, o `.\demo-local.ps1 -SegundoPlano` para iniciar sin abrir el navegador.
+- Otro entorno: Node 24 y PostgreSQL 18; `npm ci` en la raíz; aplicar `database/more_price_schema_v0.1.sql` y luego las migraciones v0.2, v0.3 y v0.4 con `psql -v ON_ERROR_STOP=1 -f archivo.sql`; `npm start` para ejecutar.
+- Datos de aceptación: `npm run seed:acceptance` (requiere las variables de fixtures indicadas abajo).
+
+## Variables de entorno (nombres, sin valores)
+
+`DATABASE_URL`, `MORE_PRICE_ORIGIN`, `PORT`, `MORE_PRICE_TEST_FIXTURES`,
+`MORE_PRICE_FIXTURE_DATABASE`, `MORE_PRICE_ADMIN_PASSWORD`, `MORE_PRICE_OP_PASSWORD`,
+`MORE_PRICE_LECTOR_PASSWORD`. Los valores reales nunca van al repositorio.
+
+## Pendiente y próxima tarea
+
+Según PROJECT_STATE.md y ROADMAP.md:
+
+1. Completar la aceptación en la Preview de Vercel contra Neon y el acceso desde datos móviles.
+2. HTTPS estable para usuarios externos, automatización GitHub/Vercel y acceso QR.
+3. Inventario avanzado, movimientos y exportaciones, medios de pago y cierres (ver ROADMAP.md).
+
+Próxima tarea propuesta para Claude: auditoría estática del backend (permisos por evento,
+idempotencia, rollback, sesiones) en la rama `claude/auditoria-backend`, con hallazgos separados
+de las correcciones para que cada una pueda aceptarse o descartarse por separado.
+
+## Decisiones pendientes del titular
+
+- Visibilidad del repositorio: público por ahora. Se revisará antes de publicar datos reales.
+- La clave web de Firebase en `public/firebase-client.json` es pública por diseño; falta confirmar reglas de Firestore y restricciones de dominio o App Check.
