@@ -66,7 +66,7 @@ Según [README.md](../README.md):
 
 Según PROJECT_STATE.md y ROADMAP.md:
 
-1. Completar la aceptación en la Preview de Vercel contra Neon y el acceso desde datos móviles.
+1. Aceptación en Preview contra Neon completada por Codex el 28/11; pendiente acceso desde datos móviles.
 2. HTTPS estable para usuarios externos, automatización GitHub/Vercel y acceso QR.
 3. Inventario avanzado, movimientos y exportaciones, medios de pago y cierres (ver ROADMAP.md).
 
@@ -86,3 +86,31 @@ dependiente del PR #1. Archivos previstos: tests/verify-interface.mjs,
 PROJECT_STATE.md, docs/HANDOFF.md y evidencia de aceptación Preview.
 Objetivo: probar ventas y reposiciones con respuesta perdida contra Neon.
 Estado inicial: Sin probar en Preview. El PR #1 sigue pendiente de aprobación.
+
+## Resultado de Codex — 2026-11-28
+
+Verificado local: Edge ejecutado en el equipo contra Vercel Preview y Neon PostgreSQL 18.7.
+La prueba pasó con tres sesiones, venta UYU 200 y reposición 3,25; stock 10 → 8 → 11,25.
+Las dos respuestas se interrumpieron tras confirmar y se recuperaron sin duplicación.
+Se verificaron actualización del panel y permisos del lector.
+Evidencia reproducible del resultado en docs/evidencia/preview-20261128.json.
+
+Archivos modificados: tests/verify-interface.mjs, PROJECT_STATE.md, docs/HANDOFF.md
+y docs/evidencia/preview-20261128.json. El verificador conserva el token OIDC en memoria,
+limitado al origen HTTPS, incluso al interceptar ventas y reposiciones.
+Corrección necesaria: route.fetch omitía la cabecera de protección; route.fallback permite
+que los reintentos atraviesen la ruta autenticada del contexto.
+
+Rama codex/verificacion-preview publicada, dependiente de claude/coordinacion-codex.
+El PR se dirige a esa rama para mostrar únicamente esta unidad; integrar el PR #1 primero
+y luego cambiar la base del PR de Codex a main.
+Próximo paso: acceso estable para un dispositivo externo y verificación mediante datos móviles.
+La prueba usa credenciales temporales en un evento ficticio nuevo; conserva evidencia
+fuera del repositorio en more-price-qa. La base remota contiene los eventos sintéticos
+de los intentos; su historial se conserva.
+
+Para repetir, preparar un evento nuevo con backend/seed-acceptance.mjs y las variables
+de fixtures. Ejecutar tests/verify-interface.mjs con MORE_PRICE_ORIGIN apuntando a Preview,
+MORE_PRICE_QA_FIXTURE, MORE_PRICE_QA_DIR, MORE_PRICE_CHROMIUM y las contraseñas de los
+tres usuarios. La CLI vercel env run -e preview proporciona DATABASE_URL y acceso OIDC.
+Nunca imprimir esos valores ni guardarlos en Git.

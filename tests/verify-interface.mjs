@@ -10,12 +10,24 @@ const fixture = JSON.parse(await readFile(process.env.MORE_PRICE_QA_FIXTURE, 'ut
 const evidence = resolve(process.env.MORE_PRICE_QA_DIR || 'docs/evidencia');
 const browser = await chromium.launch({executablePath:process.env.MORE_PRICE_CHROMIUM,headless:true});
 const errors = [];
+function protectedHeaders(request) {
+  const headers = request.headers();
+  if (process.env.VERCEL_OIDC_TOKEN && new URL(request.url()).origin === origin.origin && origin.protocol === 'https:') {
+    headers['x-vercel-trusted-oidc-idp-token'] = process.env.VERCEL_OIDC_TOKEN;
+  }
+  return headers;
+}
 const sizes = {escritorio:[1440,960],tablet:[834,1112],movil:[390,844]};
 const eventUrl = new URL('/app?evento='+fixture.eventId,origin);
 const salePath = '/events/'+fixture.eventId+'/sales/cash';
 await mkdir(evidence,{recursive:true});
 async function signIn(role, touch = false) {
   const context = await browser.newContext({viewport:{width:1440,height:960},locale:'es-UY',hasTouch:touch});
+  if (process.env.VERCEL_OIDC_TOKEN && origin.protocol === 'https:') {
+    await context.route(origin.origin+'/**',route=>route.continue({
+      headers:protectedHeaders(route.request()),
+    }));
+  }
   if (process.env.MORE_PRICE_PREVIEW_COOKIE) {
     await context.addCookies([{name:'_vercel_jwt',value:process.env.MORE_PRICE_PREVIEW_COOKIE,
       url:origin.origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
@@ -69,13 +81,13 @@ try {
   await op.route('**'+salePath,async route=>{
     if (!firstKey) {
       firstKey=route.request().headers()['idempotency-key'];
-      const resp=await route.fetch();
+      const resp=await route.fetch({headers:protectedHeaders(route.request()),maxRedirects:0});
       assert.equal(resp.status(),200);
       firstSale=await resp.json();
       await route.abort('connectionreset');
     } else {
       recoveredKey=route.request().headers()['idempotency-key'];
-      await route.continue();
+      await route.fallback();
     }
   });
   await op.locator('[data-pay]').tap();
@@ -128,10 +140,10 @@ try {
   const receiptPath='/events/'+fixture.eventId+'/inventory/receipts';
   let receiptKey, firstReceipt;
   await admin.route('**'+receiptPath,async route=>{
-    if (receiptKey) return route.continue();
+    if (receiptKey) return route.fallback();
     receiptKey=route.request().headers()['idempotency-key'];
     assert.ok(receiptKey);
-    const saved=await route.fetch();
+    const saved=await route.fetch({headers:protectedHeaders(route.request()),maxRedirects:0});
     assert.equal(saved.status(),200);
     firstReceipt=await saved.json();
     await route.abort('connectionreset');
