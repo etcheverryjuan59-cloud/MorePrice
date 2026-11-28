@@ -78,3 +78,11 @@ de las correcciones para que cada una pueda aceptarse o descartarse por separado
 
 - Visibilidad del repositorio: público por ahora. Se revisará antes de publicar datos reales.
 - La clave web de Firebase en `public/firebase-client.json` es pública por diseño; falta confirmar reglas de Firestore y restricciones de dominio o App Check.
+
+## Reserva de trabajo de Codex — 2026-11-28
+
+Rama codex/verificacion-preview, basada en claude/coordinacion-codex (51cd70e),
+dependiente del PR #1. Archivos previstos: tests/verify-interface.mjs,
+PROJECT_STATE.md, docs/HANDOFF.md y evidencia de aceptación Preview.
+Objetivo: probar ventas y reposiciones con respuesta perdida contra Neon.
+Estado inicial: Sin probar en Preview. El PR #1 sigue pendiente de aprobación.
