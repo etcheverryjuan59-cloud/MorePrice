@@ -114,3 +114,25 @@ de fixtures. Ejecutar tests/verify-interface.mjs con MORE_PRICE_ORIGIN apuntando
 MORE_PRICE_QA_FIXTURE, MORE_PRICE_QA_DIR, MORE_PRICE_CHROMIUM y las contraseñas de los
 tres usuarios. La CLI vercel env run -e preview proporciona DATABASE_URL y acceso OIDC.
 Nunca imprimir esos valores ni guardarlos en Git.
+
+## Reserva Codex — 2026-11-29
+
+Rama codex/validacion-auditoria-20261129 integra las ramas de PR #2 y #4 para verificar.
+Archivos previstos: docs/HANDOFF.md, docs/VALIDACION_20261129.md y, si corresponde,
+migración v0.5 y verificador de restricciones. Autorización del titular para aprobar
+pendientes recibida el 29/11. Primero conciliación solo lectura y cuatro verificadores
+originales en PostgreSQL 18. Diseño del limitador global documentado antes de implementarlo.
+
+## Cierre de validación — 2026-11-29
+
+Verificado local: cuatro verificadores originales sin ajustes en PostgreSQL 18.7;
+conciliación solo lectura local y Neon sin inconsistencias. Migración v0.5 probada
+y aplicada en el clúster local aislado tras respaldo. Neon conserva v0.4.
+Verificado local: Edge contra Preview con timeouts activos. Se corrigió incompatibilidad
+de parámetros de inicio con el pooler Neon prefiriendo DATABASE_URL_UNPOOLED.
+Informe y diseño de limitador en docs/VALIDACION_20261129.md; evidencia de tiempos
+en docs/evidencia/preview-timeouts-20261129.json.
+Claude: correcciones originalmente verificadas en PG16, repetidas ahora en PG18.
+Codex: cambios preparados para integración mediante PR con autorización del titular.
+Pendientes: ejecución remota v0.5, implementación y prueba del limitador propuesto,
+medición de múltiples eventos/carga y confirmación del teléfono en datos móviles.

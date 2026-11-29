@@ -10,6 +10,7 @@ const fixture = JSON.parse(await readFile(process.env.MORE_PRICE_QA_FIXTURE, 'ut
 const evidence = resolve(process.env.MORE_PRICE_QA_DIR || 'docs/evidencia');
 const browser = await chromium.launch({executablePath:process.env.MORE_PRICE_CHROMIUM,headless:true});
 const errors = [];
+const timings = [];
 function protectedHeaders(request) {
   const headers = request.headers();
   if (process.env.VERCEL_OIDC_TOKEN && new URL(request.url()).origin === origin.origin && origin.protocol === 'https:') {
@@ -35,6 +36,12 @@ async function signIn(role, touch = false) {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror',error=>errors.push(error.message));
+  page.on('requestfinished',request=>{
+    const path = new URL(request.url()).pathname;
+    if (new URL(request.url()).origin !== origin.origin || !path.startsWith('/events')) return;
+    const timing = request.timing();
+    timings.push({path,method:request.method(),milliseconds:Math.round(timing.responseEnd)});
+  });
   await page.goto(new URL('/app',origin).href);
   await page.locator('#login [name=email]').fill(fixture.users[role].email);
   await page.locator('#login [name=password]').fill(process.env['MORE_PRICE_'+role.toUpperCase()+'_PASSWORD']);
@@ -178,6 +185,7 @@ try {
   assert.deepEqual(errors,[]);
   const result={event:fixture.eventId,operation:firstSale.operationId,sale:firstSale.saleId,total:firstSale.total,currency:firstSale.currency,stock:[10,8,11.25],restock:firstReceipt.operationId,verified:['Autorización desde UI','Venta táctil','Pérdida de respuesta después del COMMIT','Recarga y reintento con la misma clave y venta','Actualización del organizador sin recargar','Detalle de operación y caja','Consulta de lector y restricción POS','Reposición fraccionaria recuperada al recargar, con un movimiento y sin alterar caja'],viewports:sizes,browser:browser.version()};
   await writeFile(resolve(evidence,'interfaz.json'),JSON.stringify(result,null,2)+'\n');
+  await writeFile(resolve(evidence,'tiempos.json'),JSON.stringify(timings,null,2)+'\n');
   console.log(JSON.stringify(result));
 } finally {
   await browser.close();
