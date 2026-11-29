@@ -1,0 +1,162 @@
+{
+  "event": "01a22927-d112-7393-9297-88609c199fad",
+  "operation": "01a22928-717e-72fb-9cfe-651602b11526",
+  "sale": "01a22928-7188-7c48-b43f-5c41ff576593",
+  "total": "200.0000",
+  "currency": "UYU",
+  "stock": [
+    10,
+    8,
+    11.25
+  ],
+  "restock": "01a22928-afcf-7bcd-9c1b-158af8d28f07",
+  "verified": [
+    "AutorizaciÃ³n desde UI",
+    "Venta tÃ¡ctil",
+    "PÃ©rdida de respuesta despuÃ©s del COMMIT",
+    "Recarga y reintento con la misma clave y venta",
+    "ActualizaciÃ³n del organizador sin recargar",
+    "Detalle de operaciÃ³n y caja",
+    "Consulta de lector y restricciÃ³n POS",
+    "ReposiciÃ³n fraccionaria recuperada al recargar, con un movimiento y sin alterar caja"
+  ],
+  "viewports": {
+    "escritorio": [
+      1440,
+      960
+    ],
+    "tablet": [
+      834,
+      1112
+    ],
+    "movil": [
+      390,
+      844
+    ]
+  },
+  "browser": "158.0.4370.33",
+  "deployment": "https://more-price-m4059ffck-armhel-ferreteria.vercel.app",
+  "date": "2026-11-29",
+  "timings": [
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 610
+    },
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 217
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 261
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 245
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 259
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 440
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 243
+    },
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 202
+    },
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 201
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 228
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 232
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/sales/cash",
+      "method": "POST",
+      "milliseconds": 239
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 239
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 251
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 226
+    },
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 202
+    },
+    {
+      "path": "/events",
+      "method": "GET",
+      "milliseconds": 202
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 228
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 236
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 230
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 224
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/inventory/receipts",
+      "method": "POST",
+      "milliseconds": 213
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 222
+    },
+    {
+      "path": "/events/01a22927-d112-7393-9297-88609c199fad/workspace",
+      "method": "GET",
+      "milliseconds": 266
+    }
+  ]
+}

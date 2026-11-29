@@ -10,12 +10,25 @@ const fixture = JSON.parse(await readFile(process.env.MORE_PRICE_QA_FIXTURE, 'ut
 const evidence = resolve(process.env.MORE_PRICE_QA_DIR || 'docs/evidencia');
 const browser = await chromium.launch({executablePath:process.env.MORE_PRICE_CHROMIUM,headless:true});
 const errors = [];
+const timings = [];
+function protectedHeaders(request) {
+  const headers = request.headers();
+  if (process.env.VERCEL_OIDC_TOKEN && new URL(request.url()).origin === origin.origin && origin.protocol === 'https:') {
+    headers['x-vercel-trusted-oidc-idp-token'] = process.env.VERCEL_OIDC_TOKEN;
+  }
+  return headers;
+}
 const sizes = {escritorio:[1440,960],tablet:[834,1112],movil:[390,844]};
 const eventUrl = new URL('/app?evento='+fixture.eventId,origin);
 const salePath = '/events/'+fixture.eventId+'/sales/cash';
 await mkdir(evidence,{recursive:true});
 async function signIn(role, touch = false) {
   const context = await browser.newContext({viewport:{width:1440,height:960},locale:'es-UY',hasTouch:touch});
+  if (process.env.VERCEL_OIDC_TOKEN && origin.protocol === 'https:') {
+    await context.route(origin.origin+'/**',route=>route.continue({
+      headers:protectedHeaders(route.request()),
+    }));
+  }
   if (process.env.MORE_PRICE_PREVIEW_COOKIE) {
     await context.addCookies([{name:'_vercel_jwt',value:process.env.MORE_PRICE_PREVIEW_COOKIE,
       url:origin.origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
@@ -23,6 +36,12 @@ async function signIn(role, touch = false) {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror',error=>errors.push(error.message));
+  page.on('requestfinished',request=>{
+    const path = new URL(request.url()).pathname;
+    if (new URL(request.url()).origin !== origin.origin || !path.startsWith('/events')) return;
+    const timing = request.timing();
+    timings.push({path,method:request.method(),milliseconds:Math.round(timing.responseEnd)});
+  });
   await page.goto(new URL('/app',origin).href);
   await page.locator('#login [name=email]').fill(fixture.users[role].email);
   await page.locator('#login [name=password]').fill(process.env['MORE_PRICE_'+role.toUpperCase()+'_PASSWORD']);
@@ -69,13 +88,13 @@ try {
   await op.route('**'+salePath,async route=>{
     if (!firstKey) {
       firstKey=route.request().headers()['idempotency-key'];
-      const resp=await route.fetch();
+      const resp=await route.fetch({headers:protectedHeaders(route.request()),maxRedirects:0});
       assert.equal(resp.status(),200);
       firstSale=await resp.json();
       await route.abort('connectionreset');
     } else {
       recoveredKey=route.request().headers()['idempotency-key'];
-      await route.continue();
+      await route.fallback();
     }
   });
   await op.locator('[data-pay]').tap();
@@ -128,10 +147,10 @@ try {
   const receiptPath='/events/'+fixture.eventId+'/inventory/receipts';
   let receiptKey, firstReceipt;
   await admin.route('**'+receiptPath,async route=>{
-    if (receiptKey) return route.continue();
+    if (receiptKey) return route.fallback();
     receiptKey=route.request().headers()['idempotency-key'];
     assert.ok(receiptKey);
-    const saved=await route.fetch();
+    const saved=await route.fetch({headers:protectedHeaders(route.request()),maxRedirects:0});
     assert.equal(saved.status(),200);
     firstReceipt=await saved.json();
     await route.abort('connectionreset');
@@ -166,6 +185,7 @@ try {
   assert.deepEqual(errors,[]);
   const result={event:fixture.eventId,operation:firstSale.operationId,sale:firstSale.saleId,total:firstSale.total,currency:firstSale.currency,stock:[10,8,11.25],restock:firstReceipt.operationId,verified:['Autorización desde UI','Venta táctil','Pérdida de respuesta después del COMMIT','Recarga y reintento con la misma clave y venta','Actualización del organizador sin recargar','Detalle de operación y caja','Consulta de lector y restricción POS','Reposición fraccionaria recuperada al recargar, con un movimiento y sin alterar caja'],viewports:sizes,browser:browser.version()};
   await writeFile(resolve(evidence,'interfaz.json'),JSON.stringify(result,null,2)+'\n');
+  await writeFile(resolve(evidence,'tiempos.json'),JSON.stringify(timings,null,2)+'\n');
   console.log(JSON.stringify(result));
 } finally {
   await browser.close();

@@ -49,3 +49,16 @@ las vistas en public/views.js y public/pool.js, el estilo en public/ui.css y pub
 La API desplegada entra por api/index.ts; el servidor local por backend/start.mjs.
 Las transacciones y permisos están en backend; el esquema y migraciones en database.
 Las pruebas están en tests y backend/verify-*.mjs.
+
+## Coordinación entre agentes (Codex y Claude) — acordada el 28 de noviembre de 2026
+
+Codex y Claude trabajan sobre este mismo repositorio. Claude tiene GitHub conectado desde el chat
+y escribe directamente en él. El repositorio es la única fuente de continuidad: ningún avance
+queda solo en una conversación o en un equipo.
+
+1. **Al empezar**: `git fetch --all --tags`, leer `docs/HANDOFF.md`, revisar ramas `claude/*` y `codex/*` y pull requests abiertos. Partir de `main` actualizado o, si el trabajo depende de una rama ajena abierta, de esa rama, anotándolo en HANDOFF.
+2. **Ramas**: Codex usa `codex/<tema>` y Claude usa `claude/<tema>`. No se escribe directo en `main`; la integración es por pull request que revisa y aprueba Juan.
+3. **Al terminar cada unidad de trabajo**: commit descriptivo, push de la rama y actualización de `docs/HANDOFF.md` (registro de sesiones, ramas en curso, próxima tarea) en el mismo cambio. Un cambio no está terminado hasta que está en el repositorio.
+4. **Etiquetas de verificación** obligatorias al describir cambios: *Verificado local*, *Revisado estáticamente* o *Sin probar*. Claude no dispone de PostgreSQL 18 de Juan: lo que Claude cambie en código queda *pendiente de verificación local* hasta que Codex o Juan lo ejecuten y lo registren.
+5. **Sin colisiones**: antes de editar, anotar en HANDOFF los archivos que se van a tocar. Si otra rama abierta ya los toca, coordinar por HANDOFF o por pull request.
+6. **Seguridad**: el repositorio es público. Nada de secretos, datos personales, datos de operación ni volcados. Sin `push --force`, sin `reset --hard`, sin mover ni borrar las etiquetas `v0.1.x`.
