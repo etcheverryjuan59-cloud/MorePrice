@@ -9,7 +9,9 @@ export function applicationPool() {
   return new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 4, idleTimeoutMillis: 10000, connectionTimeoutMillis: 5000,
-    application_name: 'more-price'
+    application_name: 'more-price',
+    // Límites del servidor por sesión: una transacción bloqueada no espera indefinidamente.
+    options: '-c lock_timeout=5000 -c statement_timeout=10000 -c idle_in_transaction_session_timeout=15000'
   });
 }
 

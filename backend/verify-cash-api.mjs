@@ -140,6 +140,9 @@ try {
   assert.equal((await sell(1,100,failKey)).status,409);
   const after = await snapshot();
   assert.deepEqual(after,{operations:1,sales:1,payments:1,cash_moves:1,inventory_moves:2,stock:8,cash:200});
+  // Stock insuficiente real: 9 unidades con importe correcto sobre stock 8 deben fallar sin alterar nada.
+  assert.equal((await sell(9,900,randomUUID())).status,409);
+  assert.deepEqual(await snapshot(),after);
   const ledger = await request(route+'/ledger?productId='+product+'&accountId='+account,'GET',reader.cookie);
   assert.equal(ledger.status,200);
   const details = await ledger.json();
