@@ -1,3 +1,4 @@
+import {openImport} from './import.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
@@ -64,6 +65,7 @@ function detail(html){document.querySelector('#detail-content').innerHTML=html;i
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
  if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
  if(b.dataset.mode){modes[b.dataset.mode]=b.textContent;render();}
