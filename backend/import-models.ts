@@ -1,0 +1,157 @@
+// Modelos oficiales de importación de MORE PRICE, uno por sector.
+// Fuente de verdad para: encabezados de las plantillas descargables, alias aceptados al mapear
+// columnas, tipos esperados y reglas de longitud. Los archivos de ejemplo recibidos (otros sistemas)
+// solo se usaron como referencia de formato; ningún dato de ellos forma parte de este modelo.
+//
+// Regla general: una columna que el archivo trae y el modelo no reconoce NUNCA se ignora en silencio.
+// Se informa como advertencia en la vista previa, y el operador decide antes de confirmar.
+
+export type ColumnType = 'text' | 'sku' | 'quantity' | 'money' | 'currency' | 'status' | 'email' | 'document';
+
+export type ModelColumn = {
+  key: string;
+  header: string;          // encabezado exacto de la plantilla
+  aliases: string[];       // otros nombres aceptados al mapear (sin distinguir mayúsculas ni acentos)
+  required: boolean;
+  type: ColumnType;
+  maxLength?: number;
+  example: string;         // valor ficticio de ejemplo; nunca datos reales
+  note: string;            // qué significa y qué pasa si se omite
+};
+
+export type ImportModel = {
+  id: 'productos' | 'stock' | 'lista_precios' | 'proveedores' | 'clientes';
+  title: string;
+  sector: string;
+  supported: boolean;      // false = todavía no existe el circuito de escritura; no se ofrece la plantilla
+  unsupportedReason?: string;
+  uniqueKey: string;       // columna que identifica cada fila
+  columns: ModelColumn[];
+  blockingColumns: { header: string; aliases: string[]; reason: string }[]; // presentes => error, no advertencia
+};
+
+const col = (c: ModelColumn) => c;
+
+export const IMPORT_MODELS: ImportModel[] = [
+  {
+    id: 'productos',
+    title: 'Catálogo de productos',
+    sector: 'Productos',
+    supported: true,
+    uniqueKey: 'sku',
+    columns: [
+      col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU', 'Código producto'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Único en todo el sistema. Se guarda en mayúsculas.' }),
+      col({ key: 'nombre', header: 'Nombre', aliases: ['Descripción', 'Descripcion', 'Producto'], required: true, type: 'text', maxLength: 200, example: 'Agua mineral 500 ml', note: 'Nombre visible en el punto de venta.' }),
+      col({ key: 'descripcion', header: 'Descripción ampliada', aliases: ['Descripcion ampliada'], required: false, type: 'text', maxLength: 1000, example: 'Botella de plástico', note: 'Opcional.' }),
+      col({ key: 'unidad', header: 'Unidad', aliases: ['Unidad de medida'], required: false, type: 'text', maxLength: 30, example: 'UNIDAD', note: 'Si se omite se usa UNIDAD.' }),
+      col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
+    ],
+    blockingColumns: [],
+  },
+  {
+    id: 'stock',
+    title: 'Ingreso de stock (inventario inicial o reposición)',
+    sector: 'Inventario',
+    supported: true,
+    uniqueKey: 'sku',
+    columns: [
+      col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Debe existir en el catálogo y estar asignado al evento.' }),
+      col({ key: 'cantidad', header: 'Cantidad', aliases: ['Stock', 'Cantidad inicial'], required: true, type: 'quantity', example: '10', note: 'Mayor que cero, hasta 3 decimales. Se SUMA al stock actual; nunca lo reemplaza.' }),
+      col({ key: 'motivo', header: 'Motivo', aliases: ['Observación', 'Observacion'], required: true, type: 'text', maxLength: 200, example: 'Inventario inicial', note: 'Queda registrado en el historial de movimientos.' }),
+    ],
+    blockingColumns: [
+      { header: 'Depósito', aliases: ['Deposito', 'Sucursal', 'Sucursal Id'], reason: 'Todavía no hay depósitos separados: el stock es por evento. Quitá la columna o consultá antes de importar.' },
+    ],
+  },
+  {
+    id: 'lista_precios',
+    title: 'Lista de precios del evento',
+    sector: 'Precios',
+    supported: true,
+    uniqueKey: 'sku',
+    columns: [
+      col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Producto del catálogo.' }),
+      col({ key: 'precio', header: 'Precio de venta', aliases: ['Precio'], required: true, type: 'money', example: '100', note: 'Mayor o igual a cero, hasta 4 decimales. Sin separadores de miles.' }),
+      col({ key: 'moneda', header: 'Moneda', aliases: [], required: true, type: 'currency', example: 'UYU', note: 'UYU o USD.' }),
+    ],
+    blockingColumns: [],
+  },
+  {
+    id: 'proveedores',
+    title: 'Proveedores',
+    sector: 'Proveedores',
+    supported: true,
+    uniqueKey: 'documento',
+    columns: [
+      col({ key: 'nombre', header: 'Nombre', aliases: ['Razón social', 'Razon Social', 'Razón social/nombre'], required: true, type: 'text', maxLength: 200, example: 'Proveedor Ejemplo SA', note: 'Razón social o nombre.' }),
+      col({ key: 'documento', header: 'Documento', aliases: ['RUT', 'R.U.T', 'RUC'], required: false, type: 'document', maxLength: 50, example: '210000000012', note: 'RUT o RUC. Si se informa, no puede repetirse.' }),
+      col({ key: 'telefono', header: 'Teléfono', aliases: ['Telefono'], required: false, type: 'text', maxLength: 50, example: '29000000', note: 'Opcional.' }),
+      col({ key: 'email', header: 'Email', aliases: ['Correo', 'Correo electrónico'], required: false, type: 'email', maxLength: 255, example: 'contacto@ejemplo.com', note: 'Opcional, con formato de correo válido.' }),
+      col({ key: 'notas', header: 'Notas', aliases: ['Observaciones'], required: false, type: 'text', maxLength: 1000, example: 'Entrega los martes', note: 'Opcional.' }),
+      col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
+    ],
+    blockingColumns: [],
+  },
+  {
+    id: 'clientes',
+    title: 'Clientes',
+    sector: 'Clientes',
+    supported: false,
+    unsupportedReason: 'MORE PRICE todavía no tiene tabla de clientes. Hace falta definir el modelo antes de importar.',
+    uniqueKey: 'documento',
+    columns: [],
+    blockingColumns: [],
+  },
+];
+
+export function getModel(id: string): ImportModel | undefined {
+  return IMPORT_MODELS.find(m => m.id === id);
+}
+
+// Encabezados sin acentos ni mayúsculas, para comparar archivos con el modelo.
+export function normalizeHeader(raw: string): string {
+  return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+// Mapea encabezados de un archivo a columnas del modelo. Devuelve errores bloqueantes y advertencias.
+export function mapHeaders(model: ImportModel, headers: string[]) {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const mapping: Record<string, number> = {};
+  const seen = new Map<string, number>();
+  headers.forEach((h, i) => {
+    const n = normalizeHeader(h);
+    if (!n) return;
+    if (seen.has(n)) errors.push(`El encabezado "${h}" está repetido`);
+    seen.set(n, i);
+  });
+  for (const c of model.columns) {
+    const names = [c.header, ...c.aliases].map(normalizeHeader);
+    // Todas las columnas del archivo que podrían corresponder a este campo
+    const hits = [...new Set(names.map(n => seen.get(n)).filter((i): i is number => i !== undefined))];
+    if (hits.length > 1) {
+      // Nunca elegir en silencio: el operador debe indicar cuál usar en el mapeo
+      errors.push(`Hay ${hits.length} columnas que podrían ser "${c.header}" (${hits.map(i => `"${headers[i]}"`).join(', ')}). Elegí cuál usar antes de importar`);
+    } else if (hits.length === 1) mapping[c.key] = hits[0];
+    else if (c.required) errors.push(`Falta la columna obligatoria "${c.header}"`);
+  }
+  for (const b of model.blockingColumns) {
+    const names = [b.header, ...b.aliases].map(normalizeHeader);
+    if (names.some(n => seen.has(n))) errors.push(b.reason);
+  }
+  const known = new Set(model.columns.flatMap(c => [c.header, ...c.aliases].map(normalizeHeader)));
+  for (const b of model.blockingColumns) for (const a of [b.header, ...b.aliases]) known.add(normalizeHeader(a));
+  for (const [n, i] of seen) {
+    if (!known.has(n)) warnings.push(`La columna "${headers[i]}" no se reconoce y no se importará`);
+  }
+  return { mapping, errors, warnings };
+}
+
+// Plantilla CSV: encabezados exactos, una fila de ejemplo ficticia, separador ';' (Excel en español) y BOM UTF-8.
+export function templateCsv(model: ImportModel): string {
+  if (!model.supported) throw new Error(`La plantilla "${model.title}" todavía no está disponible`);
+  const q = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const header = model.columns.map(c => q(c.header)).join(';');
+  const example = model.columns.map(c => q(c.example)).join(';');
+  return '\uFEFF' + header + '\r\n' + example + '\r\n';
+}
