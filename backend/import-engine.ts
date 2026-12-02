@@ -17,6 +17,39 @@ export type CatalogEntry = { productId: string; name: string; status: string; in
 export type CatalogLookup = (sku: string) => CatalogEntry | undefined;
 
 export type ImportRow = { row: number; sku: string; name: string; quantity: string; unitPrice?: string };
+
+// Adapters provide displayed cell text, including leading zeros in product codes.
+// Duplicate headers are rejected before converting the table to named fields.
+export function mapImportTable(headers: string[], cells: unknown[][], mapping: ImportMapping): ImportRow[] {
+  if (!headers.length || headers.some(h => typeof h !== 'string' || !h.trim()) ||
+      new Set(headers).size !== headers.length) {
+    throw new Error('Las columnas deben tener nombres únicos y completos');
+  }
+  if (!mapping.sku || !mapping.quantity) throw new Error('Asigná código y cantidad');
+  const selected = [mapping.sku, mapping.quantity, mapping.name, mapping.unitPrice]
+    .filter((field): field is string => field !== undefined);
+  if (new Set(selected).size !== selected.length || selected.some(field => !headers.includes(field))) {
+    throw new Error('El mapeo contiene columnas repetidas o inexistentes');
+  }
+  const column = (name: string | undefined) => name === undefined ? -1 : headers.indexOf(name);
+  const indexes = {sku: column(mapping.sku), quantity: column(mapping.quantity),
+    name: column(mapping.name), unitPrice: column(mapping.unitPrice)};
+  const text = (row: unknown[], index: number): string => {
+    const value = row[index];
+    if (value === undefined || value === null) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+    throw new Error('Hay celdas con tipos no admitidos');
+  };
+  return cells.map((row, index) => {
+    if (!Array.isArray(row) || row.length > headers.length) {
+      throw new Error('La fila no coincide con las columnas');
+    }
+    return {row: index + 2, sku: text(row, indexes.sku), quantity: text(row, indexes.quantity),
+      name: text(row, indexes.name),
+      unitPrice: mapping.unitPrice === undefined ? undefined : text(row, indexes.unitPrice)};
+  });
+}
 export type Classified = { row: number; sku: string; quantity?: string; productId?: string; codes: string[] };
 export type ImportPreview = {
   summary: { total: number; importable: number; observed: number; rejected: number; quantityTotal: string };
@@ -30,21 +63,29 @@ const QTY = /^\d{1,12}(\.\d{1,3})?$/;
 
 // Acepta "1.234,5", "1234.5", "1,5" y "1234". Devuelve null si el valor no es un decimal válido.
 export function normalizeQuantity(raw: unknown): string | null {
+  return normalizeDecimal(raw, 3);
+}
+
+function normalizeDecimal(raw: unknown, precision: number): string | null {
   if (typeof raw === 'number') {
     if (!Number.isFinite(raw)) return null;
     raw = String(raw);
   }
   if (typeof raw !== 'string') return null;
-  let v = raw.trim().replace(/\s/g, '');
+  let v = raw.trim();
   if (!v) return null;
   if (v.includes(',') && v.includes('.')) {
+    const grouped = v.lastIndexOf(',') > v.lastIndexOf('.')
+      ? /^\d{1,3}(\.\d{3})+,\d+$/
+      : /^\d{1,3}(,\d{3})+\.\d+$/;
+    if (!grouped.test(v)) return null;
     v = v.lastIndexOf(',') > v.lastIndexOf('.') ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
   } else if (v.includes(',')) {
     v = v.replace(',', '.');
   }
-  if (!QTY.test(v)) return null;
+  if (!(precision === 3 ? QTY : /^\d{1,12}(\.\d{1,4})?$/).test(v)) return null;
   const [int, frac = ''] = v.split('.');
-  const normalized = (int.replace(/^0+(?=\d)/, '') || '0') + (frac ? '.' + frac.padEnd(3, '0') : '');
+  const normalized = (int.replace(/^0+(?=\d)/, '') || '0') + (frac ? '.' + frac.padEnd(precision, '0') : '');
   return normalized;
 }
 
@@ -80,7 +121,7 @@ export function classifyImport(rows: ImportRow[], lookup: CatalogLookup): Import
     if (signed) rejectCodes.push('CANTIDAD_NO_POSITIVA');
     else if (quantity === null) rejectCodes.push('CANTIDAD_INVALIDA');
     else if (!positive(quantity)) rejectCodes.push('CANTIDAD_NO_POSITIVA');
-    if (r.unitPrice !== undefined && r.unitPrice !== '' && normalizeQuantity(r.unitPrice) === null) {
+    if (r.unitPrice !== undefined && r.unitPrice !== '' && normalizeDecimal(r.unitPrice, 4) === null) {
       observeCodes.push('PRECIO_INVALIDO');
     }
     if (sku && (skuCounts.get(sku) ?? 0) > 1) observeCodes.push('SKU_DUPLICADO_EN_ARCHIVO');
@@ -106,7 +147,7 @@ export function classifyImport(rows: ImportRow[], lookup: CatalogLookup): Import
 
   const quantityTotal = formatUnits(importable.reduce((acc, r) => acc + units3(r.quantity!), 0n));
 
-  const fingerprintBasis = importable.map(r => [r.sku, r.productId, r.quantity]);
+  const fingerprintBasis = importable.map(r => [r.sku, r.productId, formatUnits(units3(r.quantity!))]);
   const batchFingerprint = createHash('sha256').update(JSON.stringify(['import-inventory-v1', fingerprintBasis])).digest('hex');
 
   return {

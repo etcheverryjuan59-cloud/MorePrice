@@ -136,3 +136,50 @@ Claude: correcciones originalmente verificadas en PG16, repetidas ahora en PG18.
 Codex: cambios preparados para integración mediante PR con autorización del titular.
 Pendientes: ejecución remota v0.5, implementación y prueba del limitador propuesto,
 medición de múltiples eventos/carga y confirmación del teléfono en datos móviles.
+
+## Reserva Codex — 2026-12-02
+
+Rama codex/importacion-validacion, basada en claude/importacion-inventario (4a96c19).
+Archivos previstos: backend/import-engine.ts, backend/verify-import-engine.mjs,
+docs/HANDOFF.md. Unidad: revisar y probar cantidades, huella canónica y mapeo de columnas.
+La importación completa de XLS/XLSX/PDF continúa pendiente de adaptadores, API y UI.
+
+## Transferencia a Claude — 2026-12-02
+
+Rama codex/importacion-validacion basada en claude/importacion-inventario (4a96c19).
+Verificado local: node --experimental-transform-types backend/verify-import-engine.mjs
+y compilación TypeScript estricta. Son pruebas del núcleo puro; no hay aún importación
+de documentos de extremo a extremo.
+
+Cambios: rechazo de separadores regionales mal agrupados y espacios interiores;
+huella canónica para 5 y 5,000; precios informativos con cuatro decimales;
+mapImportTable valida columnas obligatorias, únicas y existentes, tipos de celda,
+ancho de filas y conserva números de fila y códigos textuales con ceros iniciales.
+Las pruebas originales de Claude pasan junto con las regresiones añadidas.
+Un solo separador sigue interpretándose como decimal: 1.234 significa 1,234 unidades.
+Debe explicitarse en la vista previa y permitir corrección antes de confirmar.
+
+Próxima unidad para Claude: adaptadores de archivos XLS/XLSX y PDF a una tabla de
+celdas. Evaluar bibliotecas mantenidas y licencias antes de agregarlas. Mantener
+separados extracción, mapeo y clasificación. Definir límites de bytes, hojas, páginas,
+filas y tiempo. Rechazar fórmulas sin un valor de lectura confiable y nunca ejecutarlas.
+Conservar código mostrado (ceros iniciales); no adivinar encabezados duplicados.
+PDF escaneado necesita OCR y revisión explícita; una extracción vacía debe mostrar
+el problema. No presentar estos formatos como admitidos antes de probar archivos reales.
+
+Después: API con sesión y rol ADMIN, catálogo de SKU normalizado sin colisiones,
+preview sin escrituras y confirmación con revalidación del catálogo y permisos.
+No confiar en productId, resumen o huella enviados por el cliente. La huella del motor
+es de contenido y no sustituye una clave idempotente por evento, usuario y lote.
+La primera versión solo suma stock de productos existentes mediante reposiciones
+trazables. Descripciones, precios, nuevos productos y filas observadas requieren
+resolución explícita. Diseñar atomicidad y recuperación del lote antes de escribir
+varias filas; reusar la lógica transaccional existente sin llamadas HTTP internas.
+Probar duplicados, cambios entre preview/confirmación, fallo intermedio y concurrencia.
+
+Integración visual pendiente: botón Importar en inventario, selector móvil/PC,
+mapeo, vista previa, confirmación y resumen. Conservar diseño y autenticación.
+El documento del usuario menciona WordPress, pero MORE PRICE usa Node/TypeScript
+y PostgreSQL. Se continúa sobre esa arquitectura.
+El usuario confirmó acceso móvil con Wi-Fi y credenciales correctas; datos móviles
+todavía no confirmado. No se avanzó en otros módulos.
