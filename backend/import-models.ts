@@ -48,7 +48,7 @@ export const IMPORT_MODELS: ImportModel[] = [
       col({ key: 'nombre', header: 'Nombre', aliases: ['Descripción', 'Descripcion', 'Producto'], required: true, type: 'text', maxLength: 200, example: 'Agua mineral 500 ml', note: 'Nombre visible en el punto de venta.' }),
       col({ key: 'descripcion', header: 'Descripción ampliada', aliases: ['Descripcion ampliada'], required: false, type: 'text', maxLength: 1000, example: 'Botella de plástico', note: 'Opcional.' }),
       col({ key: 'unidad', header: 'Unidad', aliases: ['Unidad de medida'], required: false, type: 'text', maxLength: 30, example: 'UNIDAD', note: 'Si se omite se usa UNIDAD.' }),
-      col({ key: 'tasa_iva', header: 'Tasa IVA', aliases: ['IVA', 'Tasa de IVA'], required: false, type: 'taxRate', example: '22', note: 'Uruguay: 22, 10 o 0. Si se omite es 22. El precio de venta no incluye IVA: el IVA se aplica al facturar.' }),
+      col({ key: 'tasa_iva', header: 'Tasa IVA', aliases: ['IVA', 'Tasa de IVA'], required: false, type: 'taxRate', example: '22', note: 'Uruguay: 22, 10 o 0. Si se omite es 22. Se usa para separar neto e IVA del precio al facturar.' }),
       col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
     ],
     blockingColumns: [],
@@ -79,7 +79,7 @@ export const IMPORT_MODELS: ImportModel[] = [
     uniqueKey: 'sku',
     columns: [
       col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Producto del catálogo.' }),
-      col({ key: 'precio', header: 'Precio de venta', aliases: ['Precio'], required: true, type: 'money', example: '100', note: 'Mayor o igual a cero, hasta 4 decimales. Sin separadores de miles.' }),
+      col({ key: 'precio', header: 'Precio de venta', aliases: ['Precio'], required: true, type: 'money', example: '100', note: 'Precio final con IVA incluido. Mayor o igual a cero, hasta 4 decimales. Sin separadores de miles.' }),
       col({ key: 'moneda', header: 'Moneda', aliases: [], required: true, type: 'currency', example: 'UYU', note: 'UYU o USD.' }),
     ],
     blockingColumns: [],
