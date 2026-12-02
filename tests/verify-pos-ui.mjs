@@ -8,7 +8,8 @@ import pg from 'pg';
 import {chromium} from 'playwright-core';
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
 const info=(await pool.query('select current_database() db,inet_server_port() port')).rows[0];
-assert.equal(info.db,'more_price_test');assert.equal(info.port,55439);
+const remote=process.env.MORE_PRICE_POS_PREVIEW==='1';
+if(remote){assert(new URL(process.env.DATABASE_URL).hostname.endsWith('.neon.tech'));assert.equal(info.db,process.env.MORE_PRICE_FIXTURE_DATABASE);}else{assert.equal(info.db,'more_price_test');assert.equal(info.port,55439);}
 const password=randomBytes(24).toString('base64url');
 const env={...process.env,MORE_PRICE_TEST_FIXTURES:'1',MORE_PRICE_ADMIN_PASSWORD:password,MORE_PRICE_OP_PASSWORD:password,MORE_PRICE_LECTOR_PASSWORD:password};
 const fixture=JSON.parse(execFileSync(process.execPath,['--experimental-transform-types','backend/seed-acceptance.mjs'],{env,encoding:'utf8',windowsHide:true}));
@@ -18,13 +19,14 @@ for(const [i,p] of selected.entries()){
  await pool.query('UPDATE more_price.products SET tax_rate=$2 WHERE id=$1',[p.id,[22,10,0][i]]);
  await pool.query('UPDATE more_price.event_products SET sale_price=$3 WHERE event_id=$1 AND product_id=$2',[fixture.eventId,p.id,[122,110,50][i]]);
 }
-const origin='http://127.0.0.1:18992';
-const server=spawn(process.execPath,['--experimental-transform-types','backend/start.mjs'],{env:{...env,PORT:'18992',MORE_PRICE_ORIGIN:origin},stdio:['ignore','pipe','pipe'],windowsHide:true});
+const origin=remote?process.env.MORE_PRICE_ORIGIN:'http://127.0.0.1:18992';
+const server=remote?null:spawn(process.execPath,['--experimental-transform-types','backend/start.mjs'],{env:{...env,PORT:'18992',MORE_PRICE_ORIGIN:origin},stdio:['ignore','pipe','pipe'],windowsHide:true});
 let browser;
 try{
- await once(server.stdout,'data');
+ if(server)await once(server.stdout,'data');
  browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
  const page=await browser.newPage({viewport:{width:390,height:844}});
+ if(remote)await page.route(origin+'/**',route=>route.continue({headers:{...route.request().headers(),'x-vercel-trusted-oidc-idp-token':process.env.VERCEL_OIDC_TOKEN}}));
  await page.goto(origin+'/app');
  await page.locator('[name=email]').fill(fixture.users.admin.email);
  await page.locator('[name=password]').fill(password);
@@ -48,6 +50,10 @@ try{
   const r=await fetch('/events/'+event+'/prices/'+product,{method:'PUT',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({salePrice:'244',currency:'UYU'})});return r.status;
  },{event:fixture.eventId,product:selected[0].id,key:randomUUID()});
  assert.equal(changed,200);
+ const created=await page.evaluate(async key=>{
+  const r=await fetch('/catalog/products',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({sku:key,name:'Producto ficticio QA',taxRate:10})});return {status:r.status,body:await r.json()};
+ },randomUUID());
+ assert.equal(created.status,200,JSON.stringify(created.body));
  await page.locator('[data-pay]').click();
  await page.getByText('El efectivo no coincide con el total vigente',{exact:true}).waitFor();
  assert.match(await page.locator('.sum').innerText(),/404/);
@@ -57,4 +63,4 @@ try{
  const sales=(await pool.query('SELECT total FROM more_price.sales WHERE event_id=$1',[fixture.eventId])).rows;
  assert.equal(sales.length,1);assert.equal(sales[0].total,'404.0000');
  console.log(JSON.stringify({eventId:fixture.eventId,ivaMixto:true,precioActualizado:true,unaVenta:'404.0000',viewport:390}));
-}finally{await browser?.close();server.kill();await pool.end();}
+}finally{await browser?.close();server?.kill();await pool.end();}

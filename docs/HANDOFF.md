@@ -283,3 +283,10 @@ nuevas escrituras de catálogo/precios (las pruebas de Claude usan el rol QA).
 Revisar permisos mínimos y probar esos endpoints con el rol restringido antes
 de presentarlos como disponibles en la demo. Persisten también PDF en Preview,
 limitador global de login y acceso desde datos móviles pendientes.
+
+## Reserva Codex — permisos y Preview
+Continuación autorizada por Juan. Archivos: backend/prepare-local-web.ps1, nuevo SQL de permisos v0.6, verificadores de catálogo/precios, vercel.json, pruebas Preview y este HANDOFF. Se mantiene rama PR #14. Aplicar permisos mínimos al rol restringido y verificar antes de Preview; preservar respaldos y no promover producción.
+
+## Verificación permisos y esquema Preview — 2026-12-02
+Verificado local: verify-products-prices y verify-catalog-write usando HTTP con mp_demo_web y fixtures con mp_qa. verify-runtime-permissions confirma sin superusuario/CREATEDB/CREATEROLE y rechaza DELETE de productos/movimientos y UPDATE de auditoría/detalles de venta. Se agrega SQL de permisos por columna, reutilizable por prepare-local-web; TypeScript pasa.
+Preview Neon (PostgreSQL 18.7, neondb): respaldo custom fuera de Git con índice leído, v0.5 y v0.6 aplicadas, conciliación devuelve cero filas. Producción sin cambios. vercel.json agrega /catalog y el worker PDF faltante. Despliegue y pruebas remotas pendientes a continuación. El usuario de Neon sigue siendo neondb_owner, no confundir con el rol restringido local.

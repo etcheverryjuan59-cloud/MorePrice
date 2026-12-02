@@ -21,6 +21,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar el rol local.' }
     if ($exists -eq 't') {
         if (-not (Test-Path -LiteralPath $path)) { throw 'El rol ya existe y requiere recuperar su credencial local.' }
+        & $psql -X -w -q -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot 'local-web-grants-v06.sql')
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudieron actualizar permisos v0.6. Verificá la migración.' }
         return
     }
     if (-not (Test-Path -LiteralPath $path)) {
@@ -40,6 +42,8 @@ try {
         $env:MP_LOCAL_WEB_PASSWORD=([Net.NetworkCredential]::new('',$secure)).Password
         & $psql -X -w -q -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot 'local-web-grants.sql')
         if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el rol de la demo local.' }
+        & $psql -X -w -q -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot 'local-web-grants-v06.sql')
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudieron actualizar permisos v0.6. Verificá la migración.' }
     } finally {
         Remove-Item Env:MP_LOCAL_WEB_PASSWORD -ErrorAction SilentlyContinue
         $secure.Dispose()

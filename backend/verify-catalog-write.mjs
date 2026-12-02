@@ -14,9 +14,14 @@ const port = Number(process.env.MORE_PRICE_PGPORT);
 assert(port > 0 && port !== 5432, 'Usar un clúster de prueba aislado');
 const pool = new pg.Pool({ host: '127.0.0.1', port, database: 'more_price_test',
   user: process.env.MORE_PRICE_PGUSER, password: process.env.MORE_PRICE_TEST_PASSWORD, connectionTimeoutMillis: 10000 });
+if(process.env.MORE_PRICE_HTTP_DATABASE_URL){
+ const target=new URL(process.env.MORE_PRICE_HTTP_DATABASE_URL);
+ assert.equal(target.hostname,'127.0.0.1');assert.equal(Number(target.port),port);assert.equal(target.pathname,'/more_price_test');
+}
+const httpPool = process.env.MORE_PRICE_HTTP_DATABASE_URL ? new pg.Pool({connectionString:process.env.MORE_PRICE_HTTP_DATABASE_URL}) : pool;
 const prefix = 'MP-CAT-' + randomBytes(5).toString('hex');
 const origin = 'https://more-price.example.invalid';
-const server = createApplicationServer({ pool, origin, onError: () => {} });
+const server = createApplicationServer({ pool: httpPool, origin, onError: () => {} });
 const users = {};
 
 async function fixture() {
@@ -148,5 +153,6 @@ try {
   console.log(JSON.stringify({ clienteAuditado: created.id, proveedor: sr.status, pruebasOk: true }, null, 2));
 } finally {
   if (server.listening) await new Promise(r => server.close(r));
+  if (httpPool !== pool) await httpPool.end();
   await pool.end();
 }
