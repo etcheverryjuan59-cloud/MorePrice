@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve, join } from 'node:path';
 
 const here = import.meta.dirname;
-const { classifyImport, normalizeQuantity } = await import(pathToFileURL(join(here, 'import-engine.ts')));
+const { classifyImport, normalizeQuantity, mapImportTable } = await import(pathToFileURL(join(here, 'import-engine.ts')));
 
 // 1) Normalización de cantidades (formatos regionales y decimales)
 const q = [
@@ -78,5 +78,28 @@ assert.notEqual(a.batchFingerprint, c.batchFingerprint);
 
 // 5) Archivo vacío y todas rechazadas
 assert.deepEqual(classifyImport([], lookup).summary, {total:0,importable:0,observed:0,rejected:0,quantityTotal:'0.000'});
+
+
+// Regression: malformed grouping must never silently change stock.
+for (const bad of ['1.23,5','1,23.5','1.2.3,4','1 2','1\t2']) {
+  assert.equal(normalizeQuantity(bad), null);
+}
+assert.equal(normalizeQuantity('1,234.5'),'1234.500');
+const equalQuantity = classifyImport([{row:2,sku:'AGUA-500',name:'',quantity:'5,000'}],lookup);
+assert.equal(a.batchFingerprint,equalQuantity.batchFingerprint);
+const price4 = classifyImport([{row:2,sku:'AGUA-500',name:'',quantity:'5',unitPrice:'100.1001'}],lookup);
+assert.equal(price4.summary.importable,1);
+
+const mapping={sku:'Código',quantity:'Unidades',name:'Descripción'};
+const mapped=mapImportTable(['Código','Descripción','Unidades'],[['001','Agua',2.5],['AGUA-500','',3]],mapping);
+assert.deepEqual(mapped[0],{row:2,sku:'001',name:'Agua',quantity:'2.5',unitPrice:undefined});
+assert.equal(classifyImport(mapped,lookup).summary.importable,1);
+assert.throws(()=>mapImportTable(['Código','Código'],[],mapping));
+assert.throws(()=>mapImportTable(['Código','Unidades'],[],{sku:'Código',quantity:'Código'}));
+assert.throws(()=>mapImportTable(['Código','Unidades'],[],{sku:'Otro',quantity:'Unidades'}));
+assert.throws(()=>mapImportTable(['Código','Unidades'],[['A',{}]],{sku:'Código',quantity:'Unidades'}));
+assert.throws(()=>mapImportTable(['Código','Unidades'],[['A',2,'sobrante']],{sku:'Código',quantity:'Unidades'}));
+const missing=mapImportTable(['Código','Unidades'],[['AGUA-500']],{sku:'Código',quantity:'Unidades'});
+assert.equal(classifyImport(missing,lookup).summary.rejected,1);
 
 console.log(JSON.stringify({ filas: preview.summary, pruebasOk: true }, null, 2));
