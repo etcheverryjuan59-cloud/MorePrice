@@ -6,7 +6,7 @@
 // Regla general: una columna que el archivo trae y el modelo no reconoce NUNCA se ignora en silencio.
 // Se informa como advertencia en la vista previa, y el operador decide antes de confirmar.
 
-export type ColumnType = 'text' | 'sku' | 'quantity' | 'money' | 'currency' | 'status' | 'email' | 'document';
+export type ColumnType = 'text' | 'sku' | 'quantity' | 'money' | 'currency' | 'status' | 'email' | 'document' | 'paymentType';
 
 export type ModelColumn = {
   key: string;
@@ -20,11 +20,12 @@ export type ModelColumn = {
 };
 
 export type ImportModel = {
-  id: 'productos' | 'stock' | 'lista_precios' | 'proveedores' | 'clientes';
+  id: 'productos' | 'stock' | 'lista_precios' | 'proveedores' | 'clientes' | 'puntos_de_venta';
   title: string;
   sector: string;
-  supported: boolean;      // false = todavía no existe el circuito de escritura; no se ofrece la plantilla
-  unsupportedReason?: string;
+  templateAvailable: boolean; // se puede descargar la plantilla (el modelo está definido)
+  importable: boolean;        // existe el circuito de escritura: hoy solo stock
+  pendingReason?: string;     // por qué todavía no se puede importar
   uniqueKey: string;       // columna que identifica cada fila
   columns: ModelColumn[];
   blockingColumns: { header: string; aliases: string[]; reason: string }[]; // presentes => error, no advertencia
@@ -37,7 +38,9 @@ export const IMPORT_MODELS: ImportModel[] = [
     id: 'productos',
     title: 'Catálogo de productos',
     sector: 'Productos',
-    supported: true,
+    templateAvailable: true,
+    importable: false,
+    pendingReason: 'Falta la escritura de productos nuevos y su asignación al evento.',
     uniqueKey: 'sku',
     columns: [
       col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU', 'Código producto'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Único en todo el sistema. Se guarda en mayúsculas.' }),
@@ -52,7 +55,8 @@ export const IMPORT_MODELS: ImportModel[] = [
     id: 'stock',
     title: 'Ingreso de stock (inventario inicial o reposición)',
     sector: 'Inventario',
-    supported: true,
+    templateAvailable: true,
+    importable: true,
     uniqueKey: 'sku',
     columns: [
       col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Debe existir en el catálogo y estar asignado al evento.' }),
@@ -67,7 +71,9 @@ export const IMPORT_MODELS: ImportModel[] = [
     id: 'lista_precios',
     title: 'Lista de precios del evento',
     sector: 'Precios',
-    supported: true,
+    templateAvailable: true,
+    importable: false,
+    pendingReason: 'Falta la escritura de precios por evento.',
     uniqueKey: 'sku',
     columns: [
       col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Producto del catálogo.' }),
@@ -80,7 +86,9 @@ export const IMPORT_MODELS: ImportModel[] = [
     id: 'proveedores',
     title: 'Proveedores',
     sector: 'Proveedores',
-    supported: true,
+    templateAvailable: true,
+    importable: false,
+    pendingReason: 'Falta la tabla y la escritura de proveedores.',
     uniqueKey: 'documento',
     columns: [
       col({ key: 'nombre', header: 'Nombre', aliases: ['Razón social', 'Razon Social', 'Razón social/nombre'], required: true, type: 'text', maxLength: 200, example: 'Proveedor Ejemplo SA', note: 'Razón social o nombre.' }),
@@ -96,10 +104,35 @@ export const IMPORT_MODELS: ImportModel[] = [
     id: 'clientes',
     title: 'Clientes',
     sector: 'Clientes',
-    supported: false,
-    unsupportedReason: 'MORE PRICE todavía no tiene tabla de clientes. Hace falta definir el modelo antes de importar.',
+    templateAvailable: true,
+    importable: false,
+    pendingReason: 'Falta la tabla de clientes (propuesta de migración pendiente de aprobación).',
     uniqueKey: 'documento',
-    columns: [],
+    columns: [
+      col({ key: 'nombre', header: 'Nombre', aliases: ['Razón social', 'Razon Social', 'Nombre y apellido'], required: true, type: 'text', maxLength: 200, example: 'Cliente Ejemplo', note: 'Nombre o razón social.' }),
+      col({ key: 'documento', header: 'Documento', aliases: ['RUT', 'R.U.T', 'CI', 'C.I', 'DNI', 'D.N.I'], required: false, type: 'document', maxLength: 50, example: '12345678', note: 'RUT, CI o DNI. Si se informa, no puede repetirse.' }),
+      col({ key: 'telefono', header: 'Teléfono', aliases: ['Telefono'], required: false, type: 'text', maxLength: 50, example: '099000000', note: 'Opcional.' }),
+      col({ key: 'email', header: 'Email', aliases: ['Correo', 'Correo electrónico'], required: false, type: 'email', maxLength: 255, example: 'cliente@ejemplo.com', note: 'Opcional, con formato de correo válido.' }),
+      col({ key: 'direccion', header: 'Dirección', aliases: ['Direccion'], required: false, type: 'text', maxLength: 300, example: 'Calle Ejemplo 123', note: 'Opcional.' }),
+      col({ key: 'notas', header: 'Notas', aliases: ['Observaciones'], required: false, type: 'text', maxLength: 1000, example: 'Compra en efectivo', note: 'Opcional.' }),
+      col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
+    ],
+    blockingColumns: [],
+  },
+  {
+    id: 'puntos_de_venta',
+    title: 'Puntos de venta (cajas y medios de cobro del evento)',
+    sector: 'Punto de venta',
+    templateAvailable: true,
+    importable: false,
+    pendingReason: 'Falta la ruta de alta de cuentas (cajas) por evento.',
+    uniqueKey: 'nombre',
+    columns: [
+      col({ key: 'nombre', header: 'Nombre', aliases: ['Caja', 'Punto de venta'], required: true, type: 'text', maxLength: 150, example: 'Caja principal', note: 'Único dentro del evento.' }),
+      col({ key: 'tipo', header: 'Tipo', aliases: ['Medio de cobro'], required: true, type: 'paymentType', example: 'EFECTIVO', note: 'EFECTIVO, BANCO, QR, DÉBITO, CRÉDITO u OTRO.' }),
+      col({ key: 'moneda', header: 'Moneda', aliases: [], required: true, type: 'currency', example: 'UYU', note: 'UYU o USD.' }),
+      col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o CERRADO. Si se omite es ACTIVO.' }),
+    ],
     blockingColumns: [],
   },
 ];
@@ -149,7 +182,7 @@ export function mapHeaders(model: ImportModel, headers: string[]) {
 
 // Plantilla CSV: encabezados exactos, una fila de ejemplo ficticia, separador ';' (Excel en español) y BOM UTF-8.
 export function templateCsv(model: ImportModel): string {
-  if (!model.supported) throw new Error(`La plantilla "${model.title}" todavía no está disponible`);
+  if (!model.templateAvailable) throw new Error(`La plantilla "${model.title}" todavía no está disponible`);
   const q = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const header = model.columns.map(c => q(c.header)).join(';');
   const example = model.columns.map(c => q(c.example)).join(';');
