@@ -153,7 +153,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         await restock(request, response);
         return;
       }
-      if (path && /^\/catalog\/(customers|suppliers)(\/[^/]+)?$/.test(path)) {
+      if (path && (/^\/catalog\/(customers|suppliers|products)(\/[^/]+)?$/.test(path) || /^\/events\/[^/]+\/prices\/[^/]+$/.test(path))) {
         await catalogWrite(request, response);
         return;
       }
