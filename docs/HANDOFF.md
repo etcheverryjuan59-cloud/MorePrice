@@ -230,3 +230,16 @@ Archivos: backend/import-document.ts, import-worker.mjs, import-http.ts,
 auth-http.ts, http-json.ts, start.mjs; public/import.js, app.js, views.js;
 package.json/lock, vercel.json y pruebas de archivos/interfaz.
 No se aplicaron migraciones en esta unidad.
+
+## Cambio de prioridad solicitado por Juan
+
+Se solicita revisar el último avance de Claude y continuar el punto de venta.
+Importación Excel XLSX verificada en Preview more-price-n0zbymkj8-armhel-ferreteria.vercel.app:
+stock 12,500, un movimiento, recuperación tras pérdida de respuesta y permisos correctos.
+Al ampliar la prueba, XLS pasa y PDF falla en Preview por falta de
+node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs en el bundle.
+Corrección pendiente: incluir ese recurso en vercel.json y volver a probar.
+PDF sí pasa localmente. tests/verify-import-ui.mjs ahora permite modo Preview con
+MORE_PRICE_IMPORT_PREVIEW=1 y OIDC limitado al origen. El test extendido queda
+pendiente de pasar íntegro en Preview hasta corregir ese empaquetado.
+Se conserva el avance en PR #8 antes de cambiar de módulo por pedido explícito.
