@@ -7,6 +7,7 @@ import { createSalesHandler } from './sales-http.ts';
 import { createAdminHandler } from './admin-http.ts';
 import { createCatalogHandler } from './catalog-http.ts';
 import { createRestockHandler } from './restock-http.ts';
+import { createStockAdjustmentHandler } from './stock-adjustment-http.ts';
 
 const cookieName = '__Host-more_price_session';
 const sessionHours = 8;
@@ -126,6 +127,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const sales = createSalesHandler({ pool, authenticate: async () => null, authenticateRequest: authenticateSession, onError });
   const catalog = createCatalogHandler({ pool, authenticate: authenticateSession, onError });
   const restock = createRestockHandler({ pool, authenticate: authenticateSession, onError });
+  const adjustment = createStockAdjustmentHandler({ pool, authenticate: authenticateSession, onError });
   const imports = createImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
@@ -147,6 +149,10 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       }
       if (path && /^\/events\/[^/]+\/inventory\/receipts$/.test(path)) {
         await restock(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/inventory\/adjustments$/.test(path)) {
+        await adjustment(request, response);
         return;
       }
       if (path && /^\/events\/[^/]+\/inventory\/imports\/(extract|preview)$/.test(path)) {
