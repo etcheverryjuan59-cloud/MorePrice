@@ -71,7 +71,9 @@ assert.equal(pr.mapping.sku, 0);
 assert.ok(pr.errors.some(e => e.includes('"Nombre"') && e.includes('"Descripción"')), 'productos: "Descripción" y "Nombre" compiten por el nombre: el operador debe elegir');
 assert.ok(!('nombre' in pr.mapping), 'con ambigüedad no se asigna nada en silencio');
 assert.ok(pr.warnings.some(w => w.includes('"Tipo"')), 'columnas no reconocidas se informan');
-assert.ok(pr.warnings.some(w => w.includes('"Tasa IVA"')), 'el IVA no se importa en silencio');
+assert.equal(pr.mapping.tasa_iva, 6, '"Tasa IVA" se asigna a la tasa de IVA del producto');
+assert.ok(!pr.warnings.some(w => w.includes('"Tasa IVA"')), 'la tasa de IVA no genera advertencia');
+assert.ok(pr.warnings.some(w => w.includes('"Precio"')), 'el precio no pertenece a productos: se informa, no se importa en silencio');
 assert.ok(pr.warnings.some(w => w.includes('"Código 2"')), 'códigos alternativos se informan');
 
 const stock = getModel('stock');
@@ -89,10 +91,17 @@ assert.ok(lr.warnings.some(w => w.includes('"Precio sin IVA"')), '"Precio sin IV
 const prov = getModel('proveedores');
 const siigoProv = ['R.U.T', 'Razon Social', 'Dirección', 'Teléfono', 'Email'];
 const provR = mapHeaders(prov, siigoProv);
-assert.deepEqual(provR.errors, [], 'proveedores: el listado de referencia se mapea');
-assert.equal(provR.mapping.documento, 0);
-assert.equal(provR.mapping.nombre, 1);
-assert.ok(provR.warnings.some(w => w.includes('"Dirección"')), 'la dirección no se guarda hoy: se informa, no se descarta en silencio');
+// Proveedores: nombre, razón social, RUT, dirección, email y contacto son obligatorios
+const provR2 = mapHeaders(prov, ['R.U.T', 'Razon Social', 'Dirección', 'Teléfono', 'Email']);
+assert.equal(provR2.mapping.documento, 0, 'R.U.T se asigna al documento');
+assert.equal(provR2.mapping.razon_social, 1, 'Razon Social se asigna a razón social (no al nombre comercial)');
+assert.equal(provR2.mapping.direccion, 2, 'la dirección se reconoce');
+assert.equal(provR2.mapping.email, 4, 'el email se reconoce');
+assert.ok(provR2.errors.some(e => e.includes('"Nombre"')), 'falta el nombre comercial: error');
+assert.ok(provR2.errors.some(e => e.includes('"Contacto"')), 'falta el contacto: error, no se importa sin él');
+assert.ok(!provR2.warnings.some(w => w.includes('"Dirección"')), 'la dirección ya no se informa como desconocida');
+const provCompleto = mapHeaders(prov, ['Nombre', 'Razón social', 'RUT', 'Dirección', 'Email', 'Contacto']);
+assert.deepEqual(provCompleto.errors, [], 'proveedor con los datos obligatorios mapea sin errores');
 
 // 5) Errores de estructura
 assert.ok(mapHeaders(prod, ['Código', 'codigo', 'Nombre']).errors.some(e => e.includes('repetido')), 'encabezados repetidos');

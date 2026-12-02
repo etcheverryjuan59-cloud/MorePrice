@@ -6,7 +6,7 @@
 // Regla general: una columna que el archivo trae y el modelo no reconoce NUNCA se ignora en silencio.
 // Se informa como advertencia en la vista previa, y el operador decide antes de confirmar.
 
-export type ColumnType = 'text' | 'sku' | 'quantity' | 'money' | 'currency' | 'status' | 'email' | 'document' | 'paymentType';
+export type ColumnType = 'text' | 'sku' | 'quantity' | 'money' | 'currency' | 'status' | 'email' | 'document' | 'paymentType' | 'taxRate' | 'action' | 'documentType';
 
 export type ModelColumn = {
   key: string;
@@ -40,13 +40,15 @@ export const IMPORT_MODELS: ImportModel[] = [
     sector: 'Productos',
     templateAvailable: true,
     importable: false,
-    pendingReason: 'Falta la escritura de productos nuevos y su asignación al evento.',
+    pendingReason: 'Falta la escritura de productos (alta, modificación y baja).',
     uniqueKey: 'sku',
     columns: [
       col({ key: 'sku', header: 'Código', aliases: ['Codigo', 'SKU', 'Código producto'], required: true, type: 'sku', maxLength: 100, example: 'PROD-001', note: 'Único en todo el sistema. Se guarda en mayúsculas.' }),
+      col({ key: 'accion', header: 'Acción', aliases: ['Accion'], required: false, type: 'action', example: 'CREAR', note: 'CREAR, MODIFICAR o QUITAR. Si se omite: CREAR si el código no existe, MODIFICAR si existe. QUITAR da de baja el producto (no lo borra: el historial se conserva).' }),
       col({ key: 'nombre', header: 'Nombre', aliases: ['Descripción', 'Descripcion', 'Producto'], required: true, type: 'text', maxLength: 200, example: 'Agua mineral 500 ml', note: 'Nombre visible en el punto de venta.' }),
       col({ key: 'descripcion', header: 'Descripción ampliada', aliases: ['Descripcion ampliada'], required: false, type: 'text', maxLength: 1000, example: 'Botella de plástico', note: 'Opcional.' }),
       col({ key: 'unidad', header: 'Unidad', aliases: ['Unidad de medida'], required: false, type: 'text', maxLength: 30, example: 'UNIDAD', note: 'Si se omite se usa UNIDAD.' }),
+      col({ key: 'tasa_iva', header: 'Tasa IVA', aliases: ['IVA', 'Tasa de IVA'], required: false, type: 'taxRate', example: '22', note: 'Uruguay: 22, 10 o 0. Si se omite es 22. El precio de venta no incluye IVA: el IVA se aplica al facturar.' }),
       col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
     ],
     blockingColumns: [],
@@ -88,13 +90,16 @@ export const IMPORT_MODELS: ImportModel[] = [
     sector: 'Proveedores',
     templateAvailable: true,
     importable: false,
-    pendingReason: 'Falta la tabla y la escritura de proveedores.',
+    pendingReason: 'Falta la escritura de proveedores (migración v0.6 aprobada; falta el circuito de importación).',
     uniqueKey: 'documento',
     columns: [
-      col({ key: 'nombre', header: 'Nombre', aliases: ['Razón social', 'Razon Social', 'Razón social/nombre'], required: true, type: 'text', maxLength: 200, example: 'Proveedor Ejemplo SA', note: 'Razón social o nombre.' }),
-      col({ key: 'documento', header: 'Documento', aliases: ['RUT', 'R.U.T', 'RUC'], required: false, type: 'document', maxLength: 50, example: '210000000012', note: 'RUT o RUC. Si se informa, no puede repetirse.' }),
+      col({ key: 'nombre', header: 'Nombre', aliases: ['Nombre comercial'], required: true, type: 'text', maxLength: 200, example: 'Proveedor Ejemplo', note: 'Nombre con el que se identifica al proveedor.' }),
+      col({ key: 'razon_social', header: 'Razón social', aliases: ['Razon social', 'Razón Social', 'Razon Social'], required: true, type: 'text', maxLength: 200, example: 'Proveedor Ejemplo SA', note: 'Obligatoria.' }),
+      col({ key: 'documento', header: 'RUT', aliases: ['RUC', 'R.U.T', 'Documento'], required: true, type: 'document', maxLength: 50, example: '210000000012', note: 'Obligatorio. Único: no puede repetirse entre proveedores.' }),
+      col({ key: 'direccion', header: 'Dirección', aliases: ['Direccion'], required: true, type: 'text', maxLength: 300, example: 'Calle Ejemplo 123', note: 'Obligatoria.' }),
+      col({ key: 'email', header: 'Email', aliases: ['Correo', 'Correo electrónico'], required: true, type: 'email', maxLength: 255, example: 'contacto@ejemplo.com', note: 'Obligatorio, con formato de correo válido.' }),
+      col({ key: 'contacto', header: 'Contacto', aliases: ['Persona de contacto', 'Nombre de contacto'], required: true, type: 'text', maxLength: 150, example: 'Ana Ejemplo', note: 'Persona de contacto. Obligatoria.' }),
       col({ key: 'telefono', header: 'Teléfono', aliases: ['Telefono'], required: false, type: 'text', maxLength: 50, example: '29000000', note: 'Opcional.' }),
-      col({ key: 'email', header: 'Email', aliases: ['Correo', 'Correo electrónico'], required: false, type: 'email', maxLength: 255, example: 'contacto@ejemplo.com', note: 'Opcional, con formato de correo válido.' }),
       col({ key: 'notas', header: 'Notas', aliases: ['Observaciones'], required: false, type: 'text', maxLength: 1000, example: 'Entrega los martes', note: 'Opcional.' }),
       col({ key: 'estado', header: 'Estado', aliases: [], required: false, type: 'status', example: 'ACTIVO', note: 'ACTIVO o INACTIVO. Si se omite es ACTIVO.' }),
     ],
@@ -106,11 +111,12 @@ export const IMPORT_MODELS: ImportModel[] = [
     sector: 'Clientes',
     templateAvailable: true,
     importable: false,
-    pendingReason: 'Falta la tabla de clientes (propuesta de migración pendiente de aprobación).',
+    pendingReason: 'Tabla de clientes aprobada (migración v0.6). Falta el circuito de importación.',
     uniqueKey: 'documento',
     columns: [
       col({ key: 'nombre', header: 'Nombre', aliases: ['Razón social', 'Razon Social', 'Nombre y apellido'], required: true, type: 'text', maxLength: 200, example: 'Cliente Ejemplo', note: 'Nombre o razón social.' }),
-      col({ key: 'documento', header: 'Documento', aliases: ['RUT', 'R.U.T', 'CI', 'C.I', 'DNI', 'D.N.I'], required: false, type: 'document', maxLength: 50, example: '12345678', note: 'RUT, CI o DNI. Si se informa, no puede repetirse.' }),
+      col({ key: 'tipo_documento', header: 'Tipo de documento', aliases: ['Tipo documento'], required: false, type: 'documentType', example: 'CI', note: 'RUT, CI, DNI u OTRO. Si se omite es OTRO.' }),
+      col({ key: 'documento', header: 'Documento', aliases: ['RUT', 'R.U.T', 'CI', 'C.I', 'DNI', 'D.N.I'], required: false, type: 'document', maxLength: 50, example: '12345678', note: 'Si se informa, no puede repetirse para el mismo tipo de documento.' }),
       col({ key: 'telefono', header: 'Teléfono', aliases: ['Telefono'], required: false, type: 'text', maxLength: 50, example: '099000000', note: 'Opcional.' }),
       col({ key: 'email', header: 'Email', aliases: ['Correo', 'Correo electrónico'], required: false, type: 'email', maxLength: 255, example: 'cliente@ejemplo.com', note: 'Opcional, con formato de correo válido.' }),
       col({ key: 'direccion', header: 'Dirección', aliases: ['Direccion'], required: false, type: 'text', maxLength: 300, example: 'Calle Ejemplo 123', note: 'Opcional.' }),
