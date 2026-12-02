@@ -38,7 +38,7 @@ try{
  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Codigo','Cantidad'],[sku,'2,5'],['NUEVO','1']]),'Stock');
 
  const pdfPage=await browser.newPage();
- await pdfPage.setContent('<table><tr><td>Codigo</td><td>Cantidad</td></tr><tr><td>'+sku+'</td><td>2.5</td></tr></table>');
+ await pdfPage.setContent('<style>td{padding-right:40px;white-space:nowrap}</style><table><tr><td>Codigo</td><td>Cantidad</td></tr><tr><td>'+sku+'</td><td>2.5</td></tr></table>');
  const pdf=await pdfPage.pdf();await pdfPage.close();
  for(const [filename,bytes] of [['stock.xls',XLSX.write(book,{type:'buffer',bookType:'biff8'})],['stock.pdf',pdf]]){
   const extracted=await page.evaluate(async ({path,filename,data})=>{
@@ -46,7 +46,7 @@ try{
    return {status:response.status,body:await response.json()};
   },{path:'/events/'+fixture.eventId+'/inventory/imports/extract',filename,data:bytes.toString('base64')});
   assert.equal(extracted.status,200,JSON.stringify(extracted.body));
-  assert(extracted.body.tables[0].rows.flat().includes(sku));
+  assert(extracted.body.tables[0].rows.flat().includes(sku),filename+': '+JSON.stringify(extracted.body.tables[0].rows));
  }
  const extraction=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/imports/extract'));
  await page.locator('#import-file').setInputFiles({name:'stock.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})});

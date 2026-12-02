@@ -290,3 +290,38 @@ Continuación autorizada por Juan. Archivos: backend/prepare-local-web.ps1, nuev
 ## Verificación permisos y esquema Preview — 2026-12-02
 Verificado local: verify-products-prices y verify-catalog-write usando HTTP con mp_demo_web y fixtures con mp_qa. verify-runtime-permissions confirma sin superusuario/CREATEDB/CREATEROLE y rechaza DELETE de productos/movimientos y UPDATE de auditoría/detalles de venta. Se agrega SQL de permisos por columna, reutilizable por prepare-local-web; TypeScript pasa.
 Preview Neon (PostgreSQL 18.7, neondb): respaldo custom fuera de Git con índice leído, v0.5 y v0.6 aplicadas, conciliación devuelve cero filas. Producción sin cambios. vercel.json agrega /catalog y el worker PDF faltante. Despliegue y pruebas remotas pendientes a continuación. El usuario de Neon sigue siendo neondb_owner, no confundir con el rol restringido local.
+
+## Cierre Codex — Preview verificada
+
+**Verificado local**: permisos mínimos con mp_demo_web y pruebas negativas de
+borrado/modificación de historial; TypeScript. Verificadores de Claude admiten
+MORE_PRICE_HTTP_DATABASE_URL (solo localhost/misma base de pruebas) para separar
+el usuario que crea fixtures del que atiende HTTP.
+
+**Verificado en Preview** (evidencia remota, adicional a las etiquetas locales):
+https://more-price-d1f5gi3p7-armhel-ferreteria.vercel.app/app
+Despliegue dpl_68uAXu9qc8PERGkrdHjGzYYiDiLD, código 6830b3d, entorno Preview,
+proyecto more-price del equipo armhel-ferreteria. Protección Vercel conservada;
+pruebas autenticadas con OIDC limitado al origen, sin exponer credenciales.
+- tests/verify-pos-ui.mjs: pedido mixto con IVA incluido; precio modificado por
+  API; rechazo del cobro obsoleto y una sola venta de 404.0000. POST /catalog/products
+  devuelve 200. Evento ficticio 01a23686-2e1a-7817-985b-5797bcf22eeb.
+- tests/verify-import-ui.mjs: XLS y PDF con texto extraídos; flujo XLSX completo,
+  respuesta perdida y recuperación sin duplicar. Stock 12.500 y un movimiento;
+  roles sin autorización 403, sin sesión 401. Evento ficticio
+  01a23688-2b2f-7205-8ac9-5a1906bfde9e.
+- PDF: se resolvió el worker faltante del bundle. La primera prueba de texto con
+  columnas muy juntas devolvió código y cantidad en una sola celda. No se cambió
+  el lector para adivinar separadores: la prueba positiva usa 40 px entre columnas
+  y el diagnóstico conserva las celdas recibidas. Los PDF compactos siguen
+  requiriendo revisión del mapeo; esto NO certifica PDFs arbitrarios ni OCR.
+
+Tests remotos: MORE_PRICE_POS_PREVIEW=1 o MORE_PRICE_IMPORT_PREVIEW=1, MORE_PRICE_ORIGIN,
+MORE_PRICE_FIXTURE_DATABASE y credenciales inyectadas fuera de Git. El verificador
+POS crea su fixture; el de importación requiere MORE_PRICE_QA_FIXTURE y contraseña
+ADMIN. Los eventos son sintéticos y se conservan para trazabilidad.
+
+Producción y main no modificados. PR #14 continúa pendiente de integración sobre
+PR #13. Siguiente unidad: decidir/instrumentar un rol de ejecución restringido
+para Neon (actualmente neondb_owner), mejorar lectura de PDFs compactos y completar
+prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal.
