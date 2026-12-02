@@ -2,7 +2,7 @@
 -- Aprobada por el titular el 02/12/2026. Solo agrega: no modifica ni borra datos existentes.
 --  1) Tabla de clientes (catálogo global, como los productos).
 --  2) Proveedores: razón social, dirección y persona de contacto; RUT único cuando existe.
---  3) Productos: tasa de IVA aplicable al facturar (Uruguay: 22, 10 o 0). El precio de venta NO incluye IVA.
+--  3) Productos: tasa de IVA aplicable al facturar (Uruguay: 22, 10 o 0). El precio de venta incluye IVA.
 -- Nota: los proveedores existentes quedan sin dirección/contacto/razón social (NULL). La importación exige esos datos para altas nuevas; no se completan datos inventados.
 
 BEGIN;

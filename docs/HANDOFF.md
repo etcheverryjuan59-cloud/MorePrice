@@ -243,3 +243,43 @@ PDF sí pasa localmente. tests/verify-import-ui.mjs ahora permite modo Preview c
 MORE_PRICE_IMPORT_PREVIEW=1 y OIDC limitado al origen. El test extendido queda
 pendiente de pasar íntegro en Preview hasta corregir ese empaquetado.
 Se conserva el avance en PR #8 antes de cambiar de módulo por pedido explícito.
+
+## Reserva Codex — punto de venta e IVA
+Rama codex/punto-venta-iva sobre Claude 7bf909a, preservando 90e302f.
+Juan prioriza precios e IVA. Archivos: public/app.js, public/pos-totals.js, backend/catalog-http.ts, backend/start.mjs, tests/verify-pos-*.mjs, documentación y comentario v0.6. Sin alterar el cobro: precio incluye IVA según decisión reciente. Desglose informativo, no factura fiscal. Verificación aislada PostgreSQL 18 antes de publicar.
+
+## Resultado Codex — precios e IVA en punto de venta
+
+**Verificado local** en PostgreSQL 18.7, Node 24 y Edge: última rama de Claude
+`claude/productos-precios` (7bf909a). Pasaron verify-products-prices,
+verify-catalog-write, verify-stock-adjustment y verify-event-queries sin modificar
+sus pruebas. TypeScript estricto correcto.
+
+Rama `codex/punto-venta-iva`, dependiente de PR #13. Se preservó también 90e302f
+con el pendiente PDF de PR #8. No se integró main ni se desplegó Preview.
+La migración v0.6 se aplicó únicamente en more_price_test, puerto 55439, tras
+pg_dump en formato custom fuera del repositorio y lectura de su índice.
+Se corrigió solo el comentario contradictorio de v0.6: la decisión más reciente
+registrada en MODELOS_IMPORTACION.md dice que el precio INCLUYE IVA.
+
+El catálogo devuelve taxRate; el pedido usa precios por evento y separa neto e IVA
+0/10/22 informativamente. Aritmética entera a cuatro decimales, redondeo del neto
+por línea a cuatro decimales; IVA es la diferencia con el bruto. No agrega IVA al
+cobro. No es factura fiscal ni persistencia histórica de tasas: eso sigue pendiente.
+No se recalcula un comprobante confirmado con tasas actuales.
+Ante 409 el pedido recarga precios/stock y exige otro clic antes de cobrar.
+
+Pruebas nuevas: tests/verify-pos-totals.mjs y tests/verify-pos-ui.mjs.
+Pedido mixto 122+110+50 = 282, neto 250, IVA 32. Cambio de precio mediante API a
+244: primer cobro 409 sin venta; segundo cobro 404,0000 con una sola venta.
+Evento de prueba: 01a23639-2843-75c0-8ed1-8086ae5f154a. Capturas inspeccionadas
+390 px y 1672 px; sin desborde horizontal móvil. Se conservó estilo PoolXParty.
+
+Próximo paso: revisar e integrar la cadena de PR antes de Preview. La API de
+catálogo ahora requiere v0.6; NO desplegarla contra una base anterior.
+Pendientes detectados en revisión estática de Claude: vercel.json no reescribe
+/catalog/* y local-web-grants.sql no concede los permisos necesarios para las
+nuevas escrituras de catálogo/precios (las pruebas de Claude usan el rol QA).
+Revisar permisos mínimos y probar esos endpoints con el rol restringido antes
+de presentarlos como disponibles en la demo. Persisten también PDF en Preview,
+limitador global de login y acceso desde datos móviles pendientes.
