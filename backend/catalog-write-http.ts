@@ -1,17 +1,21 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { SaleError, uuid, type DatabasePool } from './cash-sale.ts';
+import { SaleError, units, uuid, type DatabasePool } from './cash-sale.ts';
 import { readBody, reply } from './http-json.ts';
 
-// Escritura de catálogos globales: clientes y proveedores.
-// Solo administradores de plataforma. Cada alta o cambio:
+// Escritura de catálogos globales (clientes, proveedores, productos) y de precios por evento.
+// Catálogos: solo administradores de plataforma. Precios: solo administradores del evento.
+// Cada escritura:
 //  - es idempotente por clave (misma clave y mismo contenido = mismo resultado; otro contenido = 409),
 //  - queda en audit_log con el estado anterior y el posterior,
 //  - no borra: "dar de baja" es cambiar el estado a INACTIVE.
+// Un cambio de precio afecta solo a las ventas futuras: cada venta conserva el precio con el que se cobró.
 
 type Db = { query(sql: string, values?: unknown[]): Promise<{ rows: any[] }> };
 
 const DOCUMENT_TYPES = ['RUT', 'CI', 'DNI', 'OTRO'];
+const TAX_RATES = [0, 10, 22];
+const CURRENCIES = ['UYU', 'USD'];
 const STATUS: Record<string, string> = { ACTIVO: 'ACTIVE', INACTIVO: 'INACTIVE', ACTIVE: 'ACTIVE', INACTIVE: 'INACTIVE' };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -73,6 +77,20 @@ function validateSupplier(body: Record<string, unknown>) {
   };
 }
 
+function validateProduct(body: Record<string, unknown>) {
+  const sku = text(body.sku, 'El código', 100, true)!.toUpperCase();
+  const rate = body.taxRate === undefined || body.taxRate === null || body.taxRate === '' ? 22 : Number(body.taxRate);
+  if (!TAX_RATES.includes(rate)) throw new SaleError(400, 'La tasa de IVA debe ser 22, 10 o 0');
+  return {
+    sku,
+    name: text(body.name, 'El nombre', 200, true),
+    description: text(body.description, 'La descripción', 1000, false),
+    unit: text(body.unit, 'La unidad', 30, false) ?? 'UNIT',
+    tax_rate: rate,
+    status: status(body.status),
+  };
+}
+
 const specs = {
   customers: {
     table: 'more_price.customers', entityType: 'customer', validate: validateCustomer,
@@ -83,11 +101,15 @@ const specs = {
     table: 'more_price.suppliers', entityType: 'supplier', validate: validateSupplier,
     uniqueSql: (v: Record<string, any>) => ({ sql: 'SELECT 1 FROM more_price.suppliers WHERE tax_id=$1 AND ($2::uuid IS NULL OR id<>$2::uuid)', args: [v.tax_id], message: 'Ya existe un proveedor con ese RUT' }),
   },
+  products: {
+    table: 'more_price.products', entityType: 'product', validate: validateProduct,
+    uniqueSql: (v: Record<string, any>) => ({ sql: 'SELECT 1 FROM more_price.products WHERE sku=$1 AND ($2::uuid IS NULL OR id<>$2::uuid)', args: [v.sku], message: 'Ya existe un producto con ese código' }),
+  },
 } as const;
 
 type Spec = (typeof specs)[keyof typeof specs];
 
-async function administrator(db: Db, actor: string) {
+async function platformAdmin(db: Db, actor: string) {
   const { rows } = await db.query(`
     SELECT 1 FROM more_price.platform_admins a JOIN more_price.users u ON u.id=a.user_id
     WHERE a.user_id=$1 AND u.status='ACTIVE' FOR SHARE OF a, u`, [actor]);
@@ -107,8 +129,7 @@ async function writeCatalog(pool: DatabasePool, actor: string, spec: Spec, id: s
   let releaseError: Error | undefined;
   try {
     await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-    await administrator(db as Db, actor);
-    // Misma clave del mismo usuario: se serializan, así un reintento concurrente no duplica nada
+    await platformAdmin(db as Db, actor);
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [actor + ':' + key]);
     const replay = await db.query(`
       SELECT entity_id, metadata->>'fingerprint' AS fingerprint FROM more_price.audit_log
@@ -158,17 +179,78 @@ async function writeCatalog(pool: DatabasePool, actor: string, spec: Spec, id: s
   }
 }
 
+// Precio y asignación de un producto a un evento. Solo administradores del evento.
+async function writePrice(pool: DatabasePool, actor: string, event: string, product: string, key: string, body: Record<string, unknown>) {
+  const raw = typeof body.salePrice === 'number' ? String(body.salePrice) : body.salePrice;
+  if (typeof raw !== 'string') throw new SaleError(400, 'Indicá el precio de venta');
+  // units() rechaza negativos, más de 4 decimales y formatos inválidos antes de tocar la base
+  units(raw.trim().replace(',', '.'), 4);
+  const currency = typeof body.currency === 'string' ? body.currency.trim().toUpperCase() : '';
+  if (!CURRENCIES.includes(currency)) throw new SaleError(400, 'La moneda debe ser UYU o USD');
+  const eventStatus = status(body.status);
+  const values = { sale_price: raw.trim().replace(',', '.'), currency, status: eventStatus };
+  const action = 'PRICE_SET';
+  const fingerprint = fingerprintOf(action, event + ':' + product, values);
+  const db = await pool.connect();
+  let releaseError: Error | undefined;
+  try {
+    await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    const admin = await db.query(`
+      SELECT e.status AS event_status FROM more_price.event_users eu
+      JOIN more_price.users u ON u.id=eu.user_id JOIN more_price.events e ON e.id=eu.event_id
+      WHERE eu.event_id=$1 AND eu.user_id=$2 AND eu.role='ADMIN' AND u.status='ACTIVE'
+      FOR SHARE OF eu, u, e`, [event, actor]);
+    if (!admin.rows.length) throw new SaleError(403, 'Se requiere administración del evento');
+    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [actor + ':' + key]);
+    const replay = await db.query(`
+      SELECT metadata->>'fingerprint' AS fingerprint FROM more_price.audit_log
+      WHERE actor_user_id=$1 AND action=$2 AND metadata->>'idempotencyKey'=$3 ORDER BY occurred_at DESC LIMIT 1`, [actor, action, key]);
+    if (replay.rows.length) {
+      if (replay.rows[0].fingerprint !== fingerprint) throw new SaleError(409, 'La clave ya se usó con otro contenido');
+      await db.query('COMMIT');
+      return { productId: product, eventId: event, replayed: true };
+    }
+    if (['CLOSED', 'CANCELLED'].includes(String(admin.rows[0].event_status))) throw new SaleError(409, 'Este evento ya no admite cambios de precios');
+    const catalog = await db.query('SELECT status FROM more_price.products WHERE id=$1 FOR SHARE', [product]);
+    if (!catalog.rows.length) throw new SaleError(404, 'Producto no encontrado');
+    if (eventStatus === 'ACTIVE' && catalog.rows[0].status !== 'ACTIVE') throw new SaleError(409, 'El producto está dado de baja en el catálogo');
+    await db.query(`
+      INSERT INTO more_price.event_products (event_id, product_id, sale_price, currency, status)
+      VALUES ($1,$2,0,$3,'INACTIVE') ON CONFLICT (event_id, product_id) DO NOTHING`, [event, product, currency]);
+    const before = (await db.query(`
+      SELECT sale_price::text, currency, status FROM more_price.event_products
+      WHERE event_id=$1 AND product_id=$2 FOR UPDATE`, [event, product])).rows[0];
+    await db.query(`
+      UPDATE more_price.event_products SET sale_price=$3::numeric, currency=$4, status=$5, updated_at=now()
+      WHERE event_id=$1 AND product_id=$2`, [event, product, values.sale_price, currency, eventStatus]);
+    const after = (await db.query(`
+      SELECT sale_price::text, currency, status FROM more_price.event_products
+      WHERE event_id=$1 AND product_id=$2`, [event, product])).rows[0];
+    await db.query(`
+      INSERT INTO more_price.audit_log (event_id, actor_user_id, action, entity_type, entity_id, metadata)
+      VALUES ($1,$2,$3,'event_product',$4,$5::jsonb)`, [event, actor, action, product,
+      JSON.stringify({ idempotencyKey: key, fingerprint, before: before ?? null, after })]);
+    await db.query('COMMIT');
+    return { productId: product, eventId: event, replayed: false, salePrice: after.sale_price, currency: after.currency, status: after.status };
+  } catch (error) {
+    try { await db.query('ROLLBACK'); }
+    catch { releaseError = new Error('No se pudo revertir el cambio de precio'); }
+    throw error;
+  } finally {
+    db.release(releaseError);
+  }
+}
+
 export function createCatalogWriteHandler(options: {
   pool: DatabasePool; authenticate(request: IncomingMessage): Promise<string | null>; onError?(error: unknown): void;
 }) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     try {
       const path = (request.url ?? '').split('?', 1)[0];
-      const match = /^\/catalog\/(customers|suppliers)(?:\/([^/]+))?$/.exec(path);
-      if (!match) throw new SaleError(404, 'Ruta no encontrada');
-      const spec = specs[match[1] as keyof typeof specs];
-      const id = match[2] ? uuid(match[2]) : null;
-      const expected = id ? 'PUT' : 'POST';
+      const price = /^\/events\/([^/]+)\/prices\/([^/]+)$/.exec(path);
+      const catalog = /^\/catalog\/(customers|suppliers|products)(?:\/([^/]+))?$/.exec(path);
+      if (!price && !catalog) throw new SaleError(404, 'Ruta no encontrada');
+      const expected = price ? 'PUT' : catalog![2] ? 'PUT' : 'POST';
       if (request.method !== expected) {
         response.setHeader('Allow', expected);
         throw new SaleError(405, 'Método no permitido');
@@ -179,7 +261,15 @@ export function createCatalogWriteHandler(options: {
       if (keys?.length !== 1 || !keys[0].trim() || keys[0].includes(',') || [...keys[0]].length > 150) {
         throw new SaleError(400, 'Se requiere una clave de idempotencia válida');
       }
-      const result = await writeCatalog(options.pool, actor, spec, id, keys[0], await readBody(request));
+      const body = await readBody(request);
+      let result;
+      if (price) {
+        result = await writePrice(options.pool, actor, uuid(price[1]), uuid(price[2]), keys[0], body);
+      } else {
+        const spec = specs[catalog![1] as keyof typeof specs];
+        const id = catalog![2] ? uuid(catalog![2]) : null;
+        result = await writeCatalog(options.pool, actor, spec, id, keys[0], body);
+      }
       reply(response, 200, result);
     } catch (error) {
       if (error instanceof SaleError) {
