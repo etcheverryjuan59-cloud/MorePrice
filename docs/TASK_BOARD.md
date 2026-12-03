@@ -24,7 +24,7 @@
 | ID | Responsable | Estado | Dependencias y cierre |
 |---|---|---|---|
 | IMP-001 · Modelo de productos | Codex | Pendiente de reproducción original | Identificar archivo por huella, hoja, mapeo, versión y catálogo del evento. Contrastar las cuatro causas y el código IMP 01 fila por fila con la vista previa original. Reproducción parcial local abajo. |
-| IMP-002 · Modelo de stock | Codex | Pendiente de reproducción original | Identificar el control concreto (selector, Validar, Confirmar o Recuperar), error precedente y secuencia de reintento. Diferenciar reelección del mismo archivo, archivo corregido y recuperación tras una confirmación. |
+| IMP-002 · Modelo de stock | Codex | Pendiente de reproducción original | Captura de Preview: error de límite y selector visibles antes del mapeo. Falta confirmar qué hizo el operador después del mensaje y si reeligió el mismo archivo. |
 | IMP-003 · Límite por hoja | Codex | Verificado | Nueve combinaciones ejecutadas en el lector XLSX de #14. Alcance local, hasta el mapeo. |
 | IMP-004 · Corrección y regresión | Codex | Pendiente de implementación | Depende de documentar causa y evidencia del caso correspondiente. Probar reintentos después de éxito y error, progreso parcial visible, idempotencia por fila, conciliación y ausencia de filas adicionales en base de pruebas. |
 
@@ -39,6 +39,8 @@
 ### IMP-002 · Qué ocurrió al cargar stock
 
 `Modelo_Importacion_Stock.xlsx`, SHA-256 `e285f09b699fb26aceb9f9dda0e157126e41f61170483ed1eaf3e38ead6617dc`. Worksheet1 declara A1:F12317. El lector devuelve «Máximo 1000 filas y 40 columnas por hoja» antes de ofrecer mapeo. Esto reproduce el error de lectura de la copia candidata. El estado del botón se evalúa por separado.
+
+**Evidencia visual de la sesión reportada (2/12/2026).** En Inventario de Noche en la Rambla, el diálogo «Importar inventario» muestra `Modelo_Importacion_Stock.xlsx` junto a «Elegir archivo» y el mensaje «Máximo 1000 filas y 40 columnas por hoja». Los únicos controles visibles dentro del diálogo son «Elegir archivo» y «Cerrar». La captura sitúa el incidente antes del mapeo y confirma que el nombre y el error coinciden con el ensayo local. La identidad binaria del archivo y la acción posterior al error siguen sin confirmar. Se registra la observación en texto para preservar la privacidad de la captura.
 
 **Reproducción local en Edge.** Abrir [openImport](https://github.com/etcheverryjuan59-cloud/MorePrice/blob/f74b55d/public/import.js), seleccionar la copia de stock, esperar el mensaje y volver a seleccionar el mismo archivo sin recargar. El contador de extracciones permaneció en **1**. El campo conserva la selección y el manejador escucha únicamente `change`. Al elegir otro XLSX válido de dos columnas («Codigo», «Cantidad», una fila «001», «2,5»), hubo una segunda extracción y se habilitó el mapeo. Se reprodujo la falta de respuesta para **ese reintento**, sin acreditar que fuera el control exacto de la sesión original.
 
@@ -120,4 +122,4 @@ Los cinco rechazos devolvieron el mismo mensaje de máximo por hoja. El [lector]
 | SEG-01 · P1 · Permisos y acceso externo | Codex | Pendiente de implementación | Contrastar perfiles propuestos con roles reales. Probar permisos en servidor por rol, evento y operación, lectura restringida y sesión vencida. QR de acceso abre HTTPS y exige autenticación; verificar con teléfono por datos móviles. Ver antecedentes en #2 y #14. |
 | QA-01 · P1 · Regresión integrada | Codex (funcional), Claude (visual) | Pendiente de implementación | Tras integración de cada fase, probar dos operadores/dispositivos, stock concurrente, desconexión, reintento y saldo conciliado; comparar pantallas, teclado, movimiento reducido y tiempos con BASE-02. Registrar commit, entorno, pasos y resultado por caso en local y Preview antes de proponer producción. |
 
-**Próxima evidencia P0:** contrastar los hashes de las copias candidatas y recuperar la hoja, asignaciones y control usado en la sesión original. Las validaciones permanecen en su versión diagnosticada.
+**Próxima evidencia P0:** contrastar los hashes de las copias candidatas y recuperar la hoja y las asignaciones de productos, y confirmar si en stock se reeligió el mismo archivo tras el mensaje. Las validaciones permanecen en su versión diagnosticada.
