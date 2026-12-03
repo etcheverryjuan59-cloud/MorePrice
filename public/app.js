@@ -1,3 +1,5 @@
+import {posTotals} from './pos-totals.js';
+import {openImport} from './import.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
@@ -22,8 +24,11 @@ function order(){
  const w=s.w, a=w.accounts.find(x=>x.currency===w.event.currency);
  if(receipt)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
  const products=w.products.filter(p=>p.currency===a?.currency),lines=products.filter(p=>cart.has(p.id));
- const amount=lines.reduce((t,p)=>t+Number(p.price)*cart.get(p.id),0);
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&!lines.length)?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
+ let totals, totalsError;
+ try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
+ const amount=totals?.total||'0.0000';
+ const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
+ return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function render(){
  const f={resumen:dashboard,venta:order,inventario:view.inventory,caja:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
@@ -64,6 +69,7 @@ function detail(html){document.querySelector('#detail-content').innerHTML=html;i
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
  if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
  if(b.dataset.mode){modes[b.dataset.mode]=b.textContent;render();}
@@ -78,11 +84,11 @@ document.addEventListener('click',async e=>{
  if((b.dataset.add||b.dataset.minus)&&!pending&&!busy){const id=b.dataset.add||b.dataset.minus,p=s.w.products.find(x=>x.id===id),q=Math.min(Math.floor(Number(p.quantity)),(cart.get(id)||0)+(b.dataset.add?1:-1));if(q>0)cart.set(id,q);else cart.delete(id);sessionStorage.setItem(storage()+':draft',JSON.stringify([...cart]));render();}
  if(b.hasAttribute('data-next')){localStorage.removeItem(storage());receipt=null;cart.clear();await load();}
  if(b.hasAttribute('data-pay')&&!busy){busy=true;
- try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:[...cart].reduce((t,[id,q])=>t+Number(s.w.products.find(p=>p.id===id).price)*q,0).toFixed(4),items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
+ try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:posTotals(s.w.products,cart).total,items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
  localStorage.setItem(storage(),JSON.stringify({pending}));render();
  receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');notify('');
  }catch(err){
-   if(err.status===409){localStorage.removeItem(storage());pending=null;}
+   if(err.status===409){localStorage.removeItem(storage());pending=null;await load();}
    notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
  }finally{busy=false;render();}}
  }catch(err){notify(err.message);}

@@ -8,7 +8,7 @@ const origin = process.env.MORE_PRICE_ORIGIN || 'http://127.0.0.1:' + port;
 const pool = applicationPool();
 const api = createApplicationHandler({pool,origin,allowLoopbackHttp:true,onError:console.error});
 const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
-const assets = new Set(['pool/font/noto-latin.woff2','pool.css','pool.js','index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
+const assets = new Set(['pool/font/noto-latin.woff2','import.js','pos-totals.js','pool.css','pool.js','index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,origin).pathname;
   if (req.method === 'GET' && path === '/ready') {

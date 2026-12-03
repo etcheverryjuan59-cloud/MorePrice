@@ -39,3 +39,20 @@ El 26 de noviembre de 2026 se repitió el circuito en Edge contra la aplicación
 Antes de sustituir el superusuario de pruebas por la cuenta del servidor, se guardó el respaldo local `%LOCALAPPDATA%\more-price-qa\antes-rol-web-20261126-201620.dump`. Se restauró con PostgreSQL 18.7 en la base independiente `mp_recuperacion_20261126202050` del mismo clúster. Se leyeron allí la venta de UYU 200 y la reposición de la primera ejecución. El servidor sigue atendiendo sobre `more_price_test`. La verificación de estos cambios corresponde al entorno local.
 
 El circuito usa efectivo y existencias independientes por evento. Débito, crédito, QR, liquidaciones, inversión, costos, compras, importación y exportación siguen en la memoria de producto. La valoración, el inventario compartido, los reversos y los cierres de caja requieren definición. El saldo actual incluye todos los movimientos de caja. Las ventas y los cobros del período se calculan desde sus registros respectivos. El panel inicial carga el historial del evento en una sola lectura consistente. Queda pendiente paginarlo para eventos de gran volumen.
+
+## Importación de inventario en desarrollo
+
+La rama de importación agrega **Inventario → Importar archivo** para administración.
+Admite XLS, XLSX y PDF con texto, hasta 2 MB. Permite elegir hoja y asociar código,
+cantidad, descripción y precio informativo. La primera fila debe contener encabezados
+únicos. Las filas observadas o rechazadas se muestran antes de confirmar.
+
+Cada fila importable agrega stock mediante una reposición independiente. Si se pierde
+una respuesta, abrí Importar en la misma pestaña para recuperar y continuar. Los ingresos
+ya confirmados permanecen registrados. Los PDF escaneados requieren OCR; las fórmulas
+Excel deben convertirse previamente en valores.
+
+Pruebas del lector con node --experimental-transform-types tests/verify-import-files.mjs.
+Prueba de interfaz con tests/verify-import-ui.mjs, usando un evento nuevo del generador
+de aceptación y las variables de fixtures. Este verificador exige PostgreSQL local
+more_price_test en puerto 55439. Estado de publicación y límites en docs/HANDOFF.md.
