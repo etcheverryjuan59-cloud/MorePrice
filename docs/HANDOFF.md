@@ -183,3 +183,63 @@ El documento del usuario menciona WordPress, pero MORE PRICE usa Node/TypeScript
 y PostgreSQL. Se continúa sobre esa arquitectura.
 El usuario confirmó acceso móvil con Wi-Fi y credenciales correctas; datos móviles
 todavía no confirmado. No se avanzó en otros módulos.
+
+## Reserva Codex — continuación 2026-12-02
+Rama codex/importacion-archivos sobre codex/importacion-validacion.
+Archivos previstos: lectores y rutas import-* en backend, public/import.js,
+public/app.js, public/views.js, backend/auth-http.ts, backend/start.mjs,
+backend/http-json.ts, package.json/lock, verificadores y este HANDOFF.
+Objetivo: documentos, mapeo y vista previa autenticada antes de confirmar movimientos.
+
+## Resultado Codex — lectores e interfaz — 2026-12-02
+
+Rama codex/importacion-archivos sobre codex/importacion-validacion (PR #7).
+Verificado local: tests/verify-import-files.mjs, tests/verify-import-ui.mjs,
+backend/verify-import-engine.mjs y TypeScript estricto.
+Prueba móvil 390 px: XLSX con un producto válido y otro inexistente, previsualización,
+confirmación, respuesta perdida tras escritura, recarga y recuperación. Stock
+10 → 12,500 con un único STOCK_RECEIPT. Roles sin ADMIN devuelven 403, sin sesión 401.
+
+Nuevo botón Importar archivo para ADMIN en inventario. Lectura XLS/XLSX con SheetJS
+0.20.3 oficial, PDF con texto mediante PDF.js 6.5.438. Dependencias fijadas en raíz,
+npm install/ci desde raíz. Licencias Apache-2.0.
+Límites actuales: 2 MB, 10 hojas, 20 páginas PDF, 1000 filas y 40 columnas por tabla;
+worker con 128 MB y plazo de 10 segundos. Dos lecturas concurrentes por instancia.
+XLSX con fórmulas o errores se rechaza; XLS/XLSX conserva valores mostrados.
+PDF vacío/escaneado indica necesidad de OCR. Extracción PDF basada en posiciones,
+sujeta a revisión de columnas y encabezados. No se ejecuta código de documentos.
+
+API POST /events/:event/inventory/imports/extract y /preview exige sesión,
+origen y ADMIN en evento abierto. Preview lee catálogo en snapshot, detecta SKU
+ambiguos y usa el motor común. Confirmación usa la ruta de reposición existente:
+cada fila se reautoriza y confirma individualmente. Un fallo puede dejar un lote
+parcial; la UI conserva claves y comprobantes en sessionStorage por usuario/evento.
+La recuperación requiere la misma pestaña; cerrar la pestaña pierde ese estado.
+El resumen diferencia confirmados, observados y rechazados. Solo se suman filas
+importables existentes. Los productos nuevos requieren resolución externa.
+
+Próxima unidad: validar empaquetado y ejecución del worker en Vercel Preview
+(vercel.json incluye el worker), probar archivos reales aportados por Juan con
+distintas estructuras de PDF y hojas, completar OCR si se requiere y resolver
+encabezados fuera de la primera fila. No está verificado en Preview.
+Evaluar registro de lotes persistente para recuperar en otro dispositivo y poder
+reanudar lotes cuyo producto fue desactivado, antes de habilitar uso operativo.
+Los límites son decisiones técnicas reversibles de esta primera implementación.
+
+Archivos: backend/import-document.ts, import-worker.mjs, import-http.ts,
+auth-http.ts, http-json.ts, start.mjs; public/import.js, app.js, views.js;
+package.json/lock, vercel.json y pruebas de archivos/interfaz.
+No se aplicaron migraciones en esta unidad.
+
+## Cambio de prioridad solicitado por Juan
+
+Se solicita revisar el último avance de Claude y continuar el punto de venta.
+Importación Excel XLSX verificada en Preview more-price-n0zbymkj8-armhel-ferreteria.vercel.app:
+stock 12,500, un movimiento, recuperación tras pérdida de respuesta y permisos correctos.
+Al ampliar la prueba, XLS pasa y PDF falla en Preview por falta de
+node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs en el bundle.
+Corrección pendiente: incluir ese recurso en vercel.json y volver a probar.
+PDF sí pasa localmente. tests/verify-import-ui.mjs ahora permite modo Preview con
+MORE_PRICE_IMPORT_PREVIEW=1 y OIDC limitado al origen. El test extendido queda
+pendiente de pasar íntegro en Preview hasta corregir ese empaquetado.
+Se conserva el avance en PR #8 antes de cambiar de módulo por pedido explícito.

@@ -46,5 +46,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "backend/import-worker.mjs"
+    }
+  }
 }

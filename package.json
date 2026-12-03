@@ -8,7 +8,9 @@
     "seed:acceptance": "node --experimental-transform-types backend/seed-acceptance.mjs"
   },
   "dependencies": {
-    "pg": "^8.0.0"
+    "pdfjs-dist": "6.5.438",
+    "pg": "^8.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

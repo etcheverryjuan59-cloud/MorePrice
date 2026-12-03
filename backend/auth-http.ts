@@ -1,3 +1,4 @@
+import { createImportHandler } from './import-http.ts';
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -125,6 +126,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const sales = createSalesHandler({ pool, authenticate: async () => null, authenticateRequest: authenticateSession, onError });
   const catalog = createCatalogHandler({ pool, authenticate: authenticateSession, onError });
   const restock = createRestockHandler({ pool, authenticate: authenticateSession, onError });
+  const imports = createImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
   return async (request: IncomingMessage, response: ServerResponse) => {
@@ -145,6 +147,10 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       }
       if (path && /^\/events\/[^/]+\/inventory\/receipts$/.test(path)) {
         await restock(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/inventory\/imports\/(extract|preview)$/.test(path)) {
+        await imports(request, response);
         return;
       }
       if (path?.startsWith('/admin/')) {
