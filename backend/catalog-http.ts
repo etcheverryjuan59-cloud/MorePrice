@@ -20,7 +20,7 @@ const memberEvents = `
 async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, userId: string, includeSummary = true) {
   const args = [event.id];
   const products = await db.query(`
-    SELECT ep.product_id AS id, p.name, p.unit, ep.sale_price AS price, ep.currency,
+    SELECT ep.product_id AS id, p.name, p.unit, p.tax_rate AS "taxRate", ep.sale_price AS price, ep.currency,
            COALESCE(st.quantity, 0) AS quantity, COALESCE(sold.quantity, 0) AS "soldQuantity"
     FROM more_price.event_products ep
     JOIN more_price.products p ON p.id = ep.product_id

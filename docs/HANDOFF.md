@@ -230,3 +230,98 @@ Archivos: backend/import-document.ts, import-worker.mjs, import-http.ts,
 auth-http.ts, http-json.ts, start.mjs; public/import.js, app.js, views.js;
 package.json/lock, vercel.json y pruebas de archivos/interfaz.
 No se aplicaron migraciones en esta unidad.
+
+## Cambio de prioridad solicitado por Juan
+
+Se solicita revisar el último avance de Claude y continuar el punto de venta.
+Importación Excel XLSX verificada en Preview more-price-n0zbymkj8-armhel-ferreteria.vercel.app:
+stock 12,500, un movimiento, recuperación tras pérdida de respuesta y permisos correctos.
+Al ampliar la prueba, XLS pasa y PDF falla en Preview por falta de
+node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs en el bundle.
+Corrección pendiente: incluir ese recurso en vercel.json y volver a probar.
+PDF sí pasa localmente. tests/verify-import-ui.mjs ahora permite modo Preview con
+MORE_PRICE_IMPORT_PREVIEW=1 y OIDC limitado al origen. El test extendido queda
+pendiente de pasar íntegro en Preview hasta corregir ese empaquetado.
+Se conserva el avance en PR #8 antes de cambiar de módulo por pedido explícito.
+
+## Reserva Codex — punto de venta e IVA
+Rama codex/punto-venta-iva sobre Claude 7bf909a, preservando 90e302f.
+Juan prioriza precios e IVA. Archivos: public/app.js, public/pos-totals.js, backend/catalog-http.ts, backend/start.mjs, tests/verify-pos-*.mjs, documentación y comentario v0.6. Sin alterar el cobro: precio incluye IVA según decisión reciente. Desglose informativo, no factura fiscal. Verificación aislada PostgreSQL 18 antes de publicar.
+
+## Resultado Codex — precios e IVA en punto de venta
+
+**Verificado local** en PostgreSQL 18.7, Node 24 y Edge: última rama de Claude
+`claude/productos-precios` (7bf909a). Pasaron verify-products-prices,
+verify-catalog-write, verify-stock-adjustment y verify-event-queries sin modificar
+sus pruebas. TypeScript estricto correcto.
+
+Rama `codex/punto-venta-iva`, dependiente de PR #13. Se preservó también 90e302f
+con el pendiente PDF de PR #8. No se integró main ni se desplegó Preview.
+La migración v0.6 se aplicó únicamente en more_price_test, puerto 55439, tras
+pg_dump en formato custom fuera del repositorio y lectura de su índice.
+Se corrigió solo el comentario contradictorio de v0.6: la decisión más reciente
+registrada en MODELOS_IMPORTACION.md dice que el precio INCLUYE IVA.
+
+El catálogo devuelve taxRate; el pedido usa precios por evento y separa neto e IVA
+0/10/22 informativamente. Aritmética entera a cuatro decimales, redondeo del neto
+por línea a cuatro decimales; IVA es la diferencia con el bruto. No agrega IVA al
+cobro. No es factura fiscal ni persistencia histórica de tasas: eso sigue pendiente.
+No se recalcula un comprobante confirmado con tasas actuales.
+Ante 409 el pedido recarga precios/stock y exige otro clic antes de cobrar.
+
+Pruebas nuevas: tests/verify-pos-totals.mjs y tests/verify-pos-ui.mjs.
+Pedido mixto 122+110+50 = 282, neto 250, IVA 32. Cambio de precio mediante API a
+244: primer cobro 409 sin venta; segundo cobro 404,0000 con una sola venta.
+Evento de prueba: 01a23639-2843-75c0-8ed1-8086ae5f154a. Capturas inspeccionadas
+390 px y 1672 px; sin desborde horizontal móvil. Se conservó estilo PoolXParty.
+
+Próximo paso: revisar e integrar la cadena de PR antes de Preview. La API de
+catálogo ahora requiere v0.6; NO desplegarla contra una base anterior.
+Pendientes detectados en revisión estática de Claude: vercel.json no reescribe
+/catalog/* y local-web-grants.sql no concede los permisos necesarios para las
+nuevas escrituras de catálogo/precios (las pruebas de Claude usan el rol QA).
+Revisar permisos mínimos y probar esos endpoints con el rol restringido antes
+de presentarlos como disponibles en la demo. Persisten también PDF en Preview,
+limitador global de login y acceso desde datos móviles pendientes.
+
+## Reserva Codex — permisos y Preview
+Continuación autorizada por Juan. Archivos: backend/prepare-local-web.ps1, nuevo SQL de permisos v0.6, verificadores de catálogo/precios, vercel.json, pruebas Preview y este HANDOFF. Se mantiene rama PR #14. Aplicar permisos mínimos al rol restringido y verificar antes de Preview; preservar respaldos y no promover producción.
+
+## Verificación permisos y esquema Preview — 2026-12-02
+Verificado local: verify-products-prices y verify-catalog-write usando HTTP con mp_demo_web y fixtures con mp_qa. verify-runtime-permissions confirma sin superusuario/CREATEDB/CREATEROLE y rechaza DELETE de productos/movimientos y UPDATE de auditoría/detalles de venta. Se agrega SQL de permisos por columna, reutilizable por prepare-local-web; TypeScript pasa.
+Preview Neon (PostgreSQL 18.7, neondb): respaldo custom fuera de Git con índice leído, v0.5 y v0.6 aplicadas, conciliación devuelve cero filas. Producción sin cambios. vercel.json agrega /catalog y el worker PDF faltante. Despliegue y pruebas remotas pendientes a continuación. El usuario de Neon sigue siendo neondb_owner, no confundir con el rol restringido local.
+
+## Cierre Codex — Preview verificada
+
+**Verificado local**: permisos mínimos con mp_demo_web y pruebas negativas de
+borrado/modificación de historial; TypeScript. Verificadores de Claude admiten
+MORE_PRICE_HTTP_DATABASE_URL (solo localhost/misma base de pruebas) para separar
+el usuario que crea fixtures del que atiende HTTP.
+
+**Verificado en Preview** (evidencia remota, adicional a las etiquetas locales):
+https://more-price-d1f5gi3p7-armhel-ferreteria.vercel.app/app
+Despliegue dpl_68uAXu9qc8PERGkrdHjGzYYiDiLD, código 6830b3d, entorno Preview,
+proyecto more-price del equipo armhel-ferreteria. Protección Vercel conservada;
+pruebas autenticadas con OIDC limitado al origen, sin exponer credenciales.
+- tests/verify-pos-ui.mjs: pedido mixto con IVA incluido; precio modificado por
+  API; rechazo del cobro obsoleto y una sola venta de 404.0000. POST /catalog/products
+  devuelve 200. Evento ficticio 01a23686-2e1a-7817-985b-5797bcf22eeb.
+- tests/verify-import-ui.mjs: XLS y PDF con texto extraídos; flujo XLSX completo,
+  respuesta perdida y recuperación sin duplicar. Stock 12.500 y un movimiento;
+  roles sin autorización 403, sin sesión 401. Evento ficticio
+  01a23688-2b2f-7205-8ac9-5a1906bfde9e.
+- PDF: se resolvió el worker faltante del bundle. La primera prueba de texto con
+  columnas muy juntas devolvió código y cantidad en una sola celda. No se cambió
+  el lector para adivinar separadores: la prueba positiva usa 40 px entre columnas
+  y el diagnóstico conserva las celdas recibidas. Los PDF compactos siguen
+  requiriendo revisión del mapeo; esto NO certifica PDFs arbitrarios ni OCR.
+
+Tests remotos: MORE_PRICE_POS_PREVIEW=1 o MORE_PRICE_IMPORT_PREVIEW=1, MORE_PRICE_ORIGIN,
+MORE_PRICE_FIXTURE_DATABASE y credenciales inyectadas fuera de Git. El verificador
+POS crea su fixture; el de importación requiere MORE_PRICE_QA_FIXTURE y contraseña
+ADMIN. Los eventos son sintéticos y se conservan para trazabilidad.
+
+Producción y main no modificados. PR #14 continúa pendiente de integración sobre
+PR #13. Siguiente unidad: decidir/instrumentar un rol de ejecución restringido
+para Neon (actualmente neondb_owner), mejorar lectura de PDFs compactos y completar
+prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal.
