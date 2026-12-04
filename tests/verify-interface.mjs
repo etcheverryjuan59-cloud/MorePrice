@@ -47,7 +47,7 @@ async function signIn(role, touch = false) {
   await page.locator('#login [name=password]').fill(process.env['MORE_PRICE_'+role.toUpperCase()+'_PASSWORD']);
   const [login] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname === '/auth/login'),
-    page.locator('#login button').click()
+    page.locator('#login button[type=submit]').click()
   ]);
   assert.equal(login.status(), 200, role + ' · HTTP ' + login.status());
   await page.getByRole('heading',{name:'Mis eventos'}).waitFor();
@@ -62,7 +62,7 @@ async function capture(page,name,size) {
 }
 try {
   const admin=await signIn('admin');
-  await admin.locator('.event-card[href*="'+fixture.eventId+'"]').click();
+  await admin.locator('.mp-card[data-event-url*="'+fixture.eventId+'"]').click();
   await admin.getByRole('link',{name:'Usuarios',exact:true}).click();
   for (const [key,role] of [['op','OPERATOR'],['lector','VIEWER']]) {
     const form=admin.locator('#access');
@@ -77,7 +77,7 @@ try {
   }
   await admin.getByRole('link',{name:'Resumen',exact:true}).click();
   const op=await signIn('op',true);
-  await op.locator('.event-card[href*="'+fixture.eventId+'"]').click();
+  await op.locator('.mp-card[data-event-url*="'+fixture.eventId+'"]').click();
   await op.getByRole('heading',{name:'Punto de venta',exact:true}).waitFor();
   const water=op.locator('button.product').filter({hasText:'Agua mineral'});
   await water.tap();
@@ -98,12 +98,12 @@ try {
     }
   });
   await op.locator('[data-pay]').tap();
-  await op.getByRole('button',{name:'Recuperar confirmación'}).waitFor({state:'visible'});
+  await op.getByRole('button',{name:'Consultar cobro'}).waitFor({state:'visible'});
   await op.locator('[data-pay]:enabled').waitFor();
   await op.reload();
   const [retried]=await Promise.all([
     op.waitForResponse(r=>new URL(r.url()).pathname===salePath),
-    op.getByRole('button',{name:'Recuperar confirmación'}).tap(),
+    op.getByRole('button',{name:'Consultar cobro'}).tap(),
   ]);
   assert.equal(retried.status(),200);
   secondSale=await retried.json();
@@ -130,7 +130,7 @@ try {
   await admin.getByRole('link',{name:/Saldo de caja/}).click();
   await admin.getByRole('heading',{name:'Movimientos que componen el saldo actual'}).waitFor();
   const viewer=await signIn('lector');
-  await viewer.locator('.event-card[href*="'+fixture.eventId+'"]').click();
+  await viewer.locator('.mp-card[data-event-url*="'+fixture.eventId+'"]').click();
   await viewer.locator('.layout').waitFor();
   assert.equal(await viewer.locator('nav').getByRole('link',{name:'Punto de venta'}).count(),0);
   await viewer.getByRole('button',{name:/Venta en efectivo/}).click();

@@ -325,3 +325,15 @@ Producción y main no modificados. PR #14 continúa pendiente de integración so
 PR #13. Siguiente unidad: decidir/instrumentar un rol de ejecución restringido
 para Neon (actualmente neondb_owner), mejorar lectura de PDFs compactos y completar
 prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal.
+
+## Acceso, selector y auditoría de componentes · 3 de diciembre de 2026
+
+Rama `codex/login-selector-18`, basada en el código del PR #14 (`f74b55d`). Implementa el diseño aprobado del [PR #18](https://github.com/etcheverryjuan59-cloud/MorePrice/pull/18). Consultar el [relevo de Claude](https://github.com/etcheverryjuan59-cloud/MorePrice/blob/5031514/docs/HANDOFF_CLAUDE_20261203.md) y la [auditoría de componentes](AUDITORIA_COMPONENTES_UX.md).
+
+**Verificado local en Edge con la API y la base de pruebas.** Login, selección con teclado, sesión después de recargar, mostrar/ocultar contraseña y movimiento reducido. Capturas en [docs/evidencia/acceso-selector](evidencia/acceso-selector/), en 1440 × 900, 834 × 1112 y 390 × 844; comprobación adicional de ancho a 320 px. El objeto gira en 24 s y queda estático al solicitar movimiento reducido. En la prueba de acceso se midió el tiempo desde pulsar el botón hasta ver «Mis eventos». Una muestra por dispositivo antes y después: escritorio 4264/601 ms, tableta 1440/118 ms y móvil 2141/121 ms. Son mediciones locales ilustrativas con distinta carga del equipo y caché; no constituyen un benchmark controlado.
+
+**Datos del selector.** La API actual entrega `startsAt` sin procedencia de organizador. Se muestra «Fecha por definir» mientras no haya una fecha explícita; «Lugar por definir» y el icono neutro cubren metadatos ausentes. Borrador y cancelado conservan su significado. La aplicación no expone un flujo de recuperación de contraseña. La revisión estética del objeto corresponde al titular.
+
+**Alcance operativo.** La reposición muestra muestras de columnas y agrupa motivos; las validaciones del servidor y los límites de cantidad se conservan. En el POS, «Consultar cobro» reintenta con la misma clave existente. El historial abre el listado de operaciones de venta existente. Tickets descargables, historial paginado completo y medición de conversión quedan pendientes. La verificación local no constituye un despliegue en producción.
+
+**Prueba operativa móvil en Edge (390 px).** Con el servidor local se eligió dos veces un XLSX que excedía el límite y se obtuvieron dos rechazos de extracción. Otro archivo permitió comprobar muestras, advertencia de precio Sí/No, resumen de filas vacías, detalle y descarte de la vista previa al cambiar el mapeo. En POS se simuló una respuesta perdida y su recuperación: ambos intentos enviaron la misma clave. La prueba detectó que el aviso flotante interceptaba el botón de recuperación; se trasladó el mensaje al pedido y la prueba completa pasó. El ensayo de recuperación simuló las respuestas de cobro, sin registrar una venta.

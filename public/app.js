@@ -8,7 +8,7 @@ const root=document.querySelector('#app'), dialog=document.querySelector('#detai
 const url=new URL(location.href);
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();
-let busy=false, pending, receipt, query='';
+let busy=false, pending, receipt, query='', paymentError='';
 const hiddenSeries=new Set();
 async function api(path,method='GET',body,key){
  const r=await fetch(path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
@@ -27,8 +27,10 @@ function order(){
  let totals, totalsError;
  try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
  const amount=totals?.total||'0.0000';
+ const payLabel=busy?'Confirmando cobro…':pending?'Consultar cobro':'Cobrar '+view.money(amount,a?.currency)+' en efectivo';
+ const paymentHint=paymentError || (pending && !busy?'Consultá el resultado del cobro pendiente antes de volver a cobrar.':'');
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
+ return (s.view==='venta'?'<p><a class="linkbtn" href="'+view.esc(view.href(s,'movimientos','ventas'))+'">Historial de ventas</a></p>' : '')+'<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p>'+(paymentHint?'<p role="alert">'+view.esc(paymentHint)+'</p>':'')+'<button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+payLabel+'</button>'+(s.view==='resumen'?'<div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div>':'')+'</aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function render(){
  const f={resumen:dashboard,venta:order,inventario:view.inventory,caja:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
@@ -65,10 +67,31 @@ async function load(){
 }
 function wellFormedDraft(id,q){return Number.isSafeInteger(q)&&q>0&&s.w.products.some(p=>p.id===id);}
 function notify(msg){document.querySelector('#notice').textContent=msg;}
+function syncVisibility(){document.documentElement.toggleAttribute('data-mp-hidden',document.hidden);}
+document.addEventListener('visibilitychange',syncVisibility);
+syncVisibility();
+window.addEventListener('pageshow',()=>{
+ root.querySelector('.is-leaving')?.classList.remove('is-leaving');
+ root.querySelector('.mp-card[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+});
+root.addEventListener('error',e=>{
+ if(e.target.matches?.('.mp-cover img'))e.target.remove();
+},true);
 function detail(html){document.querySelector('#detail-content').innerHTML=html;if(!dialog.open)dialog.showModal();}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(b.hasAttribute('data-password')){
+     const input=b.form.elements.password, show=input.type==='password';
+     input.type=show?'text':'password'; b.textContent=show?'Ocultar':'Mostrar';
+     b.setAttribute('aria-label',b.textContent+' contraseña');return;
+   }
+   if(b.dataset.eventUrl){
+     const section=b.closest('.mp-events');if(section.classList.contains('is-leaving'))return;
+     b.setAttribute('aria-pressed','true');section.classList.add('is-leaving');
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)await new Promise(resolve=>setTimeout(resolve,200));
+     location.assign(b.dataset.eventUrl);return;
+   }
    if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
  if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
@@ -83,13 +106,13 @@ document.addEventListener('click',async e=>{
  if(b.dataset.product)detail(view.productDetail(s,s.w.products.find(p=>p.id===b.dataset.product)));
  if((b.dataset.add||b.dataset.minus)&&!pending&&!busy){const id=b.dataset.add||b.dataset.minus,p=s.w.products.find(x=>x.id===id),q=Math.min(Math.floor(Number(p.quantity)),(cart.get(id)||0)+(b.dataset.add?1:-1));if(q>0)cart.set(id,q);else cart.delete(id);sessionStorage.setItem(storage()+':draft',JSON.stringify([...cart]));render();}
  if(b.hasAttribute('data-next')){localStorage.removeItem(storage());receipt=null;cart.clear();await load();}
- if(b.hasAttribute('data-pay')&&!busy){busy=true;
+ if(b.hasAttribute('data-pay')&&!busy){busy=true;paymentError='';
  try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:posTotals(s.w.products,cart).total,items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
  localStorage.setItem(storage(),JSON.stringify({pending}));render();
  receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');notify('');
  }catch(err){
    if(err.status===409){localStorage.removeItem(storage());pending=null;await load();}
-   notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
+   paymentError=!err.status||err.status>=500?'No recibimos la confirmación. Usá «Consultar cobro» antes de volver a cobrar.':err.message;
  }finally{busy=false;render();}}
  }catch(err){notify(err.message);}
 });
@@ -129,12 +152,31 @@ async function submitRestock(form, body) {
  notify('Reposición confirmada · '+view.n(result.quantityBefore)+' → '+view.n(result.quantityAfter)+' unidades');
 }
 document.addEventListener('submit',async e=>{
- e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button');if(submit.disabled)return;submit.disabled=true;
+ e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));
+ const submit=e.submitter || form.querySelector('button[type=submit],button:not([type])');
+ if(submit.disabled)return;
+ if(form.id==='login'){
+   let firstInvalid;
+   form.querySelector('[role=alert]').textContent='';
+   for(const input of [form.elements.email,form.elements.password]){
+     const valid=input.validity.valid, email=input.name==='email';
+     const help=document.getElementById(input.getAttribute('aria-describedby'));
+     help.textContent=email?(valid?'Usá el correo de tu cuenta.':'Revisá el correo electrónico.'):'Ingresá tu contraseña.';
+     help.classList.toggle('mp-invalid',!valid);input.setAttribute('aria-invalid',String(!valid));
+     if(!valid && !firstInvalid)firstInvalid=input;
+   }
+   if(firstInvalid){firstInvalid.focus();return;}
+   submit.textContent='Ingresando…';
+ }
+ submit.disabled=true;
  try{if(form.id==='login'){await api('/auth/login','POST',body);await load();}
  if(form.id==='access'){await api('/admin/events/'+event+'/access','PUT',body);await load();notify('Acceso guardado');}
  if(form.id==='newuser'){await api('/admin/users','POST',body);form.reset();notify('Usuario creado. Asignale acceso al evento.');}
  if(form.id==='restock')await submitRestock(form,body);
- }catch(err){notify(err.message);}finally{submit.disabled=false;}
+ }catch(err){
+   if(form.id==='login')form.querySelector('[role=alert]').textContent=err.message;
+   else notify(err.message);
+ }finally{submit.disabled=false;if(form.id==='login')submit.textContent='Iniciar sesión';}
 });
 await load();
 refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});

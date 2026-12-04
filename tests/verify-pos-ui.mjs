@@ -30,7 +30,7 @@ try{
  await page.goto(origin+'/app');
  await page.locator('[name=email]').fill(fixture.users.admin.email);
  await page.locator('[name=password]').fill(password);
- await page.locator('#login button').click();
+ await page.locator('#login button[type=submit]').click();
  await page.getByRole('heading',{name:'Mis eventos'}).waitFor();
  await page.goto(origin+'/app?evento='+fixture.eventId+'&vista=venta');
  for(const p of selected)await page.locator('.product[data-add="'+p.id+'"]').click();
