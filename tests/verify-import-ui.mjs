@@ -30,7 +30,7 @@ try{
  await page.goto(origin+'/app');
  await page.locator('[name=email]').fill(fixture.users.admin.email);
  await page.locator('[name=password]').fill(process.env.MORE_PRICE_ADMIN_PASSWORD);
- await page.locator('#login button').click();
+ await page.locator('#login button[type=submit]').click();
  await page.getByRole('heading',{name:'Mis eventos'}).waitFor();
  await page.goto(origin+'/app?evento='+fixture.eventId+'&vista=inventario');
  await page.locator('[data-import]').click();

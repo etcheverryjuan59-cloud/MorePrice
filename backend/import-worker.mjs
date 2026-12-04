@@ -42,7 +42,8 @@ async function extract() {
  return book.SheetNames.map(name=>{
   const sheet=book.Sheets[name];
   const range=XLSX.utils.decode_range(sheet['!fullref']||sheet['!ref']||'A1');
-  if(range.e.r-range.s.r+1>MAX_ROWS || range.e.c-range.s.c+1>MAX_COLUMNS)throw Error('Máximo 1000 filas y 40 columnas por hoja');
+  const height=range.e.r-range.s.r+1,width=range.e.c-range.s.c+1;
+  if(height>MAX_ROWS || width>MAX_COLUMNS)throw Error('La hoja abarca '+height+' filas (incluido el encabezado) y '+width+' columnas. Máximo 1000 filas de datos y 40 columnas por hoja');
   for(const [address,cell] of Object.entries(sheet)){
    if(!address.startsWith('!') && (cell.f || cell.t==='e'))throw Error('La hoja contiene fórmulas o errores. Exportá valores antes de importar');
   }

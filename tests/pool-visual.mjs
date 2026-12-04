@@ -23,7 +23,7 @@ try {
  await page.goto(url+'/app',{waitUntil:'domcontentloaded'});
  await page.locator('#login [name=email]').fill(fixture.users.admin.email);
  await page.locator('#login [name=password]').fill(process.env.MORE_PRICE_ADMIN_PASSWORD);
- await page.locator('#login button').click();
+ await page.locator('#login button[type=submit]').click();
  await page.getByRole('heading',{name:'Mis eventos'}).waitFor();
  await page.goto(url+'/app?evento='+fixture.eventId+'&vista=resumen',{waitUntil:'domcontentloaded'});
  await page.locator('.metric').first().waitFor();

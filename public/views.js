@@ -24,11 +24,46 @@ const operationRow = o=>'<button class="row" data-op="'+o.id+'"><span class="sym
 const table = (head,rows)=>'<div class="scroller"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 const opButton = o=>'<button class="linkbtn" data-op="'+o.id+'">Ver detalle</button>';
 const section = (title,rows)=>'<h3>'+title+'</h3>'+rows;
-export function login(error=''){
-  return '<main class="login"><div class="login-card"><div class="cover">'+brand+'<h1>Gestión de<br>eventos.</h1></div><form id="login" class="form"><h2>Iniciar sesión</h2><p class="muted">Ingresá para acceder a tus eventos.</p><label>Correo electrónico<input name="email" type="email" required autocomplete="username"></label><label>Contraseña<input name="password" type="password" required autocomplete="current-password"></label>'+(error?'<p class="error" role="alert">'+esc(error)+'</p>':'')+'<button class="primary">Ingresar</button></form></div></main>';
+const faces = ['front','back','top','bottom','left','right'].map(f=>'<i class="part-'+f+'"></i>').join('');
+function constellation(){
+  const nodes=['hub','north','east','south','west'].map(p=>'<div class="mp-node node-'+p+'">'+faces+'</div>');
+  return '<div class="mp-scene" aria-hidden="true"><div class="mp-orbit">'+nodes.join('')+'<div class="mp-spine"></div><div class="mp-spine across"></div></div></div>';
+}
+export function login(){
+  return `<main class="mp-access"><header class="mp-mast"><h1 class="mp-wordmark"><i aria-hidden="true">M</i>More Price</h1></header>
+    <div class="mp-login-grid">${constellation()}<form id="login" class="mp-form" novalidate>
+    <h2>Iniciar sesión</h2><p>Ingresá para acceder a tus eventos.</p>
+    <label for="mp-email">Correo electrónico</label><input id="mp-email" name="email" type="email" autocomplete="username" required aria-describedby="mp-email-help">
+    <small id="mp-email-help">Usá el correo de tu cuenta.</small>
+    <label for="mp-password">Contraseña</label><div class="mp-password"><input id="mp-password" name="password" type="password" autocomplete="current-password" required aria-describedby="mp-password-help">
+    <button type="button" data-password aria-label="Mostrar contraseña">Mostrar</button></div>
+    <small id="mp-password-help">Ingresá tu contraseña.</small><p class="mp-error" role="alert"></p>
+    <button class="mp-primary" type="submit">Iniciar sesión</button></form></div></main>`;
+}
+function eventCard(e){
+  const state={ACTIVE:'En curso',SCHEDULED:'Programado',DRAFT:'Borrador',CLOSED:'Finalizado',CANCELLED:'Cancelado'}[e.status] || 'Estado por definir';
+  // Seeded startsAt values carry no organizer provenance.
+  const scheduled=e.organizerStartsAt;
+  // A calendar-only value has no instant to convert across time zones.
+  let when='Fecha por definir';
+  if(scheduled && Number.isFinite(Date.parse(scheduled))){
+    when=/^\d{4}-\d{2}-\d{2}$/.test(scheduled)
+      ? new Date(scheduled).toLocaleDateString('es-UY',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})
+      : date(scheduled);
+  }
+  const route='/app?'+new URLSearchParams({evento:e.id,vista:e.role==='OPERATOR'?'venta':'resumen'});
+  return `<button type="button" class="mp-card" data-event-url="${esc(route)}" aria-pressed="false">
+    <span class="mp-cover">${icon('calendar')}${e.imageUrl?'<img alt="" src="'+esc(e.imageUrl)+'">':''}</span>
+    <span class="mp-card-body"><span class="mp-status" data-state="${esc(e.status)}">${esc(state)}</span>
+    <strong>${esc(e.name)}</strong><span>${esc(when)}</span><span>${esc(e.location||'Lugar por definir')}</span></span>
+    <span class="mp-card-foot">${esc(roles[e.role]||'')}${icon('chevron')}</span></button>`;
 }
 export function picker(events){
-  return '<main class="picker"><div class="between">'+brand+'<button data-logout class="btn">'+icon('exit')+'Salir</button></div><div class="intro"><div><h1>Mis eventos</h1><p class="sub">Elegí el evento en el que vas a trabajar.</p></div></div><div class="event-grid">'+(events.map(e=>'<a class="event-card" href="/app?evento='+e.id+'&vista='+(e.role==='OPERATOR'?'venta':'resumen')+'"><div class="between">'+icon('calendar')+'<span class="pill">'+esc(states[e.status])+'</span></div><h2>'+esc(e.name)+'</h2><small>'+date(e.startsAt)+' · '+esc(roles[e.role])+'</small><b>Abrir evento</b></a>').join('')||empty('Todavía no tenés eventos asignados.'))+'</div><button data-reload class="linkbtn section-spacer">'+icon('refresh')+'Actualizar eventos</button></main>';
+  return `<main class="mp-access"><header class="mp-mast"><span class="mp-wordmark"><i aria-hidden="true">M</i>More Price</span>
+    <button class="mp-secondary" data-logout>${icon('exit')} Salir</button></header>
+    <section class="mp-events"><h1>Mis eventos</h1><p>Seleccioná un evento para ingresar</p>
+    <div class="mp-cards">${events.map(eventCard).join('')||'<p>Todavía no tenés eventos asignados.</p>'}</div>
+    <button class="mp-secondary" data-reload>${icon('refresh')} Actualizar eventos</button></section></main>`;
 }
 export function shell(s,body){
  const {event,identity}=s.w;
@@ -63,7 +98,7 @@ export function operation(s,o){
  return '<p class="eyebrow">'+esc(s.w.event.name)+'</p><h2>'+esc(text)+'</h2><p>'+esc(o.operator)+' · '+date(o.at)+' · '+time(o.at)+'</p><p class="ref">'+esc(o.id)+'</p><p>'+esc(o.reason)+'</p>'+(o.saleId?section('Venta · '+money(o.total,o.currency),table(['Producto','Cantidad','Precio','Importe'],o.items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+n(i.quantity)+'</td><td>'+n(i.price)+'</td><td>'+n(i.amount)+'</td></tr>'))):'')+(o.payments.length?section('Cobros',o.payments.map(p=>'<p>'+esc(methods[p.method]||p.method)+' · '+money(p.amount,p.currency)+' · Confirmado</p><p class="ref">'+esc(p.id)+'</p>').join('')):'')+(o.stock.length?section('Movimiento de stock',table(['Producto','Anterior','Cambio','Posterior'],o.stock.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+n(m.before)+'</td><td>'+n(m.delta)+'</td><td>'+n(m.after)+'</td></tr>'))):'')+(o.cash.length?section('Movimiento de caja',table(['Cuenta','Anterior','Cambio','Posterior'],o.cash.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+money(m.before,m.currency)+'</td><td>'+money(m.delta,m.currency)+'</td><td>'+money(m.after,m.currency)+'</td></tr>'))):'');
 }
 export function inventory(s){
- return '<section class="panel">'+header('Existencias del evento')+(s.w.event.role==='ADMIN'?'<button class="btn" data-import>Importar archivo</button>':'')+table(['Producto','Stock actual','Precio','Historial'],s.w.products.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+n(p.quantity)+' ud.</td><td>'+money(p.price,p.currency)+'</td><td><button class="linkbtn" data-product="'+p.id+'">'+(s.w.event.role==='ADMIN' && s.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button></td></tr>'))+'</section>';
+ return '<section class="panel">'+header('Existencias del evento')+(s.w.event.role==='ADMIN'?'<button class="btn" data-import>Reponer stock desde archivo</button><p>Sumá unidades a productos ya habilitados en este evento.</p>':'')+table(['Producto','Stock actual','Precio','Historial'],s.w.products.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+n(p.quantity)+' ud.</td><td>'+money(p.price,p.currency)+'</td><td><button class="linkbtn" data-product="'+p.id+'">'+(s.w.event.role==='ADMIN' && s.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button></td></tr>'))+'</section>';
 }
 function stockForm(productId, request) {
  const locked = request ? ' readonly' : '';
@@ -81,7 +116,7 @@ export function ledger(s){
  const isCash=s.view==='caja',full=isCash&&s.filter==='saldo';
  const ops=(full?s.w.operations:periodOps(s)).filter(o=>isCash?o.cash.some(m=>m.type==='CASH'):s.filter==='ventas'?o.saleId&&o.currency===s.w.event.currency:s.filter==='cobros'?o.payments.some(p=>p.currency===s.w.event.currency):s.filter.startsWith('producto-')?o.items.some(i=>i.id===s.filter.slice(9)):true);
  const title=isCash?(full?'Movimientos que componen el saldo actual':'Movimientos de caja del período'):s.filter==='ventas'?'Ventas confirmadas':s.filter==='cobros'?'Cobros confirmados':s.filter.startsWith('producto-')?'Ventas del producto':'Operaciones del período';
- return (isCash?'<div class="cards">'+s.w.accounts.map(a=>'<div class="metric"><span>'+esc(a.name)+'</span><b class="number">'+money(a.balance,a.currency)+'</b><small>Saldo actual</small></div>').join('')+'</div>':'')+'<section class="panel">'+header(title,full?'Historial completo del evento':s.period==='hoy'?'Hoy, hora de Uruguay':'Todo el evento')+(ops.length?table(isCash?['Fecha','Origen','Cuenta','Antes','Cambio','Después','']:['Fecha','Operación','Responsable','Importe',''],ops.flatMap(o=>isCash?o.cash.filter(m=>m.type==='CASH').map(m=>'<tr><td>'+date(o.at)+' '+time(o.at)+'</td><td>'+esc(o.reason||o.type)+'</td><td>'+esc(m.name)+'</td><td>'+money(m.before,m.currency)+'</td><td>'+money(m.delta,m.currency)+'</td><td>'+money(m.after,m.currency)+'</td><td>'+opButton(o)+'</td></tr>'):['<tr><td>'+date(o.at)+' '+time(o.at)+'</td><td>'+esc(kinds[o.type]||o.type)+'</td><td>'+esc(o.operator)+'</td><td>'+(s.filter==='cobros'?o.payments.map(p=>money(p.amount,p.currency)).join(' + '):o.saleId?money(o.total,o.currency):'—')+'</td><td>'+opButton(o)+'</td></tr>'])):empty('Sin operaciones para este filtro.'))+'</section>';
+ return (isCash?'<div class="cards">'+s.w.accounts.map(a=>'<div class="metric"><span>'+esc(a.name)+'</span><b class="number">'+money(a.balance,a.currency)+'</b><small>Saldo actual</small></div>').join('')+'</div>':'')+'<section class="panel">'+header(title,full?'Historial completo del evento':s.period==='hoy'?'Hoy, hora de Uruguay':'Todo el evento')+(ops.length?table(isCash?['Fecha','Origen','Cuenta','Antes','Cambio','Después','']:['Fecha','Operación','Responsable','Importe',''],ops.flatMap(o=>isCash?o.cash.filter(m=>m.type==='CASH').map(m=>'<tr><td>'+date(o.at)+' '+time(o.at)+'</td><td>'+esc(o.reason||o.type)+'</td><td>'+esc(m.name)+'</td><td>'+money(m.before,m.currency)+'</td><td>'+money(m.delta,m.currency)+'</td><td>'+money(m.after,m.currency)+'</td><td>'+opButton(o)+'</td></tr>'):['<tr><td>'+date(o.at)+' '+time(o.at)+'</td><td>'+esc(kinds[o.type]||o.type)+'</td><td>'+esc(o.operator)+'</td><td>'+(s.filter==='cobros'?o.payments.map(p=>money(p.amount,p.currency)).join(' + '):o.saleId?money(o.total,o.currency):'—')+'</td><td>'+opButton(o)+'</td></tr>'])):empty(s.filter==='ventas'?(s.period==='hoy'?'No hay ventas para este período.':'Todavía no hay ventas en este evento.'):'Sin operaciones para este filtro.')+(s.period==='hoy'?'<a class="linkbtn" href="'+esc(href({...s,period:'evento'},s.view,s.filter))+'">Ver todo el evento</a>':''))+'</section>';
 }
 export function users(s){
  return '<div class="columns"><section class="panel">'+header('Personas autorizadas')+table(['Nombre','Correo','Rol'],s.w.members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.email)+'</td><td>'+roles[m.role]+'</td></tr>'))+'</section><div class="stack"><form id="access" class="panel form"><h2>Autorizar en este evento</h2><label>Correo del usuario<input type="email" name="email" required></label><label>Rol<select name="role"><option value="OPERATOR">Operador</option><option value="VIEWER">Solo lectura</option><option value="ADMIN">Administración del evento</option></select></label><button class="primary">Guardar acceso</button></form><details class="panel"><summary>Crear usuario de plataforma</summary><form id="newuser" class="form section-spacer"><label>Nombre<input name="displayName" required maxlength="150"></label><label>Correo<input name="email" type="email" required></label><label>Contraseña inicial<input type="password" name="password" minlength="15" autocomplete="new-password" required></label><button class="btn">Crear usuario</button></form></details></div></div>';
