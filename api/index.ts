@@ -1,4 +1,4 @@
-import { createApplicationHandler } from '../backend/auth-http.ts';
+import { createApplicationHandler, tokenFrom } from '../backend/auth-http.ts';
 import { applicationPool } from '../backend/runtime.mjs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -10,6 +10,12 @@ export default async function api(req: IncomingMessage, res: ServerResponse) {
     if (url.pathname.startsWith('/api/') && route) {
       url.searchParams.delete('__mp_route');
       req.url = '/' + route + url.search;
+    }
+    const path = req.url?.split('?', 1)[0];
+    if (req.method === 'GET' && (path === '/events' || path?.startsWith('/events/')) && !tokenFrom(req)) {
+      res.writeHead(401, {'Content-Type':'application/json','Cache-Control':'no-store'});
+      res.end(JSON.stringify({error:'Autenticación requerida'}));
+      return;
     }
     handler ??= createApplicationHandler({
       pool: applicationPool(),

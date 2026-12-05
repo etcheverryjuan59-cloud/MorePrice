@@ -25,7 +25,7 @@ function derive(password: string, salt: Buffer): Promise<Buffer> {
 
 const digest = (token: string) => createHash('sha256').update(token).digest();
 
-function tokenFrom(request: IncomingMessage) {
+export function tokenFrom(request: IncomingMessage) {
   const values = (request.headers.cookie ?? '').split(';').map(part => part.trim())
     .filter(part => part.startsWith(cookieName + '='));
   const token = values.length === 1 ? values[0].slice(cookieName.length + 1) : '';
