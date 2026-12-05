@@ -325,3 +325,9 @@ Producción y main no modificados. PR #14 continúa pendiente de integración so
 PR #13. Siguiente unidad: decidir/instrumentar un rol de ejecución restringido
 para Neon (actualmente neondb_owner), mejorar lectura de PDFs compactos y completar
 prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal.
+
+## 5 de diciembre de 2026 · Entorno Cloud y acceso estable
+
+Archivos de esta unidad: este registro y docs/entorno-cloud.sh. Verificado localmente en Cloud con Node 24 y PostgreSQL 18.7: migraciones hasta v0.6, rol mp_demo_web, /ready, venta por UYU 200, concurrencia, rollback e importaciones XLS, XLSX y PDF. El script reproduce el entorno de pruebas en Linux x64 y genera claves locales fuera del repositorio. Desde la raíz de una copia en /workspace/MorePrice, ejecutar bash docs/entorno-cloud.sh y luego bash /workspace/.moreprice-test/start.sh.
+
+Acceso estable solicitado: usar un enlace HTTPS fijo del proyecto Vercel con una base de pruebas persistente. La URL debe seguir la rama elegida tras cada despliegue exitoso. Para comprobarlo, abrir /app desde otro dispositivo, iniciar sesión y volver al mismo enlace tras el despliegue siguiente. Pendiente verificar dominio, protección y despliegue automático en Vercel.
