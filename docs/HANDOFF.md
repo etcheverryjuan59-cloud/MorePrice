@@ -347,3 +347,6 @@ Verificado con navegador nuevo emulado a 390 × 844 mediante enlace privado de V
 ## Ajuste móvil vertical · 13 de diciembre
 
 Preview more-price-4xse4a3h4-armhel-ferreteria.vercel.app. En las pantallas de la demo mostradas en las capturas, los indicadores se compactan y las filas de proveedores y comprobantes se redistribuyen en vertical. Verificado en navegador emulado a 320, 360, 390 y 430 px, con gráfico visible, sin desbordamiento de filas o controles y con apertura del detalle del comprobante. Al girar a 640 × 360 se recuperó la tabla horizontal.
+
+## Panel conectado en vertical y resumen del pedido
+Preview more-price-njgc4vew2-armhel-ferreteria.vercel.app. Verificado por navegador emulado en Dashboard, POS, Productos, Ventas y Caja a 320, 390 y 430 px. El total coincidió con el pedido al sumar dos unidades del mismo producto. El contador pasó por 2, 1 y 0; la barra permaneció visible al desplazar el catálogo y Ver pedido abrió el acceso al detalle. Se comprobó la tabla horizontal al girar a 844 × 390. Prueba de carrito sin cobro.
