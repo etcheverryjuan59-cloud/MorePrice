@@ -337,3 +337,9 @@ Verificado local a 1536 × 864 en Edge mediante Playwright. Acceso de demostraci
 Verificado local el 13 de diciembre con PostgreSQL 18, more_price_test en 55439 y servidor mp_demo_web. Aplicada la migración v0.7 con permiso de actualización de apariencia. Dos sesiones de Edge recuperaron el tema de la misma cuenta. Una venta de UYU 200,2002 en un evento exclusivo de prueba dejó una venta confirmada, stock de 10 a 8 y saldo de 0 a 200,2002. Se verificaron las pantallas de ventas, productos, caja y detalle de la operación, sin errores JavaScript.
 
 Abrir-Tuki.cmd inicia el POS en 18877 con un operador local de prueba y la autenticación habitual. Windows DPAPI protege la credencial fuera de Git. La demo estática sigue accesible desde el formulario. El Dashboard conserva el análisis por productos y medios de pago. Sin migración ni despliegue remoto.
+
+## Preview móvil de Tuki
+
+Despliegue Preview verificado en more-price-ojnl2qdrr-armhel-ferreteria.vercel.app. Migración v0.7 aplicada al endpoint Neon de Preview después de comprobar el respaldo. La entrada /app?prueba=1 usa la protección del despliegue y permite iniciar una sesión operativa del evento de prueba móvil. Requiere VERCEL_ENV=preview y TUKI_PREVIEW_TRIAL_EVENT específico del despliegue. Se verificaron las restricciones de rol y evento en el código.
+
+Verificado con navegador nuevo emulado a 390 × 844 mediante enlace privado de Vercel. Una venta en efectivo por UYU 100 dejó el agua mineral en 29 unidades (antes 30) y el saldo en UYU 100 (antes 0). Venta, movimiento de stock y movimiento de caja corresponden a la operación 01a26d85-bbfc-74f6-b575-428bf221498b. La API guardó y devolvió el tema oscuro y se restauró el claro. Sin prueba en teléfono físico. Sin cambios en producción.
