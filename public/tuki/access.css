@@ -8,3 +8,30 @@ body .brand:before{display:none}body .brand .monogram{display:grid;color:#fff;ba
 .live .stage,.live .content{background:var(--page);min-width:0;color:var(--text)}.live .rail,.live .topbar,.live :is(.panel,.product,.metric,.btn,.row,select,input,.cart,.chart-panel,.rank){background:var(--surface);color:var(--text);border-color:var(--border)}.live .rail{border-right:1px solid var(--border)}.live .rail nav a,.live .event-switch{color:var(--text)}.live .rail nav a.active{background:var(--active);color:var(--text)}.live .rail footer{margin-top:auto}.live-banner{padding:0 30px;height:88px;display:flex;align-items:center;background:linear-gradient(90deg,#030a04,transparent 75%),url(/tuki/assets/festival.jpg) center/cover;color:white}.live-banner h1{font-size:26px;letter-spacing:-.025em}.live-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:14px}.live-tools:empty{display:none}.live .primary{color:#042610;background:#00ed46;border:1px solid #009e42}.live .operator,.live .linkbtn{color:var(--link)}.live :is(small,.muted,.sub,th,.meta){color:var(--secondary)}.live .live-analytics{margin-top:16px}.live-analytics summary{cursor:pointer;padding:12px;color:var(--link)}.live th,.live td{border-color:var(--border)}.live .topbar{position:sticky;top:0;z-index:5}.live .product .photo{height:84px;object-fit:contain}
 @media(min-width:901px){.layout.live{grid-template-columns:200px minmax(0,1fr)}.live .pos-grid{display:grid;grid-template-columns:minmax(0,63fr) minmax(0,37fr)}.live .products{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:650px){.live .operator{display:none}.live .topbar{gap:6px}.live .crumb{min-width:0}.live .crumb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .content{padding:14px}.live .actions{flex-shrink:0}}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .live .content {padding:12px 12px 80px}
+  .live .live-banner {height:64px;padding-inline:16px}
+  .live .live-tools {flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .live .content>.cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .live .content>.cards>.metric {min-width:0;min-height:0;padding:12px;gap:4px;border:1px solid var(--border);border-radius:10px}
+  .live .content>.cards>.metric:first-child {grid-column:1/-1;background:var(--active)}
+  .live .metric :is(.meta,.number,small) {min-width:0;white-space:normal;overflow-wrap:anywhere;color:var(--text)}
+  .live .metric .number {font-size:clamp(18px,5vw,24px);line-height:1.15}
+  .live .metric small {color:var(--secondary);font-size:12px}
+  .live .columns,.live .pos-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .live .stack,.live .panel,.live .products>*,.live .search-line label {min-width:0}
+  .live .panel {padding:12px}
+  .live .products {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .live .product :is(.body,strong,small) {white-space:normal;overflow-wrap:anywhere}
+  .live .cart .row {flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+  .live .live-analytics {min-width:0}
+  :is(.live,#detail) table[data-fields],:is(.live,#detail) table[data-fields] tbody {display:block;width:100%;min-width:0}
+  :is(.live,#detail) table[data-fields] thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  :is(.live,#detail) table[data-fields] tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;padding:12px 0;border-bottom:1px solid var(--border,#65716a)}
+  :is(.live,#detail) table[data-fields] td {display:block;padding:0;min-width:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  :is(.live,#detail) table[data-fields] td[data-field]:not([data-field=""])::before {content:attr(data-field);display:block;font-size:12px;color:var(--secondary,#78867c);margin-bottom:2px}
+  :is(.live,#detail) table[data-fields] td:last-child:has(button) {grid-column:1/-1}
+  :is(.live,#detail) table[data-fields] button {min-height:36px}
+  #detail {max-width:calc(100vw - 20px);box-sizing:border-box}
+}

@@ -21,7 +21,7 @@ export const periodOps = s => s.w.operations.filter(o => s.period!=='hoy' || day
 export const href = (s,view,filter='') => '/app?'+new URLSearchParams({evento:s.w.event.id,vista:view,periodo:s.period,...(filter?{filtro:filter}:{})});
 const nav = (s,v,text,cls='btn',filter='')=>'<a data-nav class="'+cls+'" href="'+esc(href(s,v,filter))+'">'+text+'</a>';
 const operationRow = o=>'<button class="row" data-op="'+o.id+'"><span class="symbol">'+icon(o.saleId?'receipt':'box')+'</span><span class="info"><strong>'+esc(kinds[o.type]||o.type)+'</strong><small>'+esc(o.operator)+' · '+time(o.at)+'</small></span><b>'+(o.saleId?money(o.total,o.currency):'')+'</b>'+icon('chevron')+'</button>';
-const table = (head,rows)=>'<div class="scroller"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+const table = (head,rows)=>'<div class="scroller"><table data-fields><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
 const opButton = o=>'<button class="linkbtn" data-op="'+o.id+'">Ver detalle</button>';
 const section = (title,rows)=>'<h3>'+title+'</h3>'+rows;
 export function login(error=''){

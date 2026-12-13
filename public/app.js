@@ -32,9 +32,18 @@ function order(){
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
  return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
 }
+function labelTableFields(container){
+ for(const table of container.querySelectorAll('table[data-fields]')){
+   const headings=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent);
+   for(const row of table.tBodies[0].rows){
+     Array.from(row.cells).forEach((cell,i)=>{cell.dataset.field=headings[i]||''});
+   }
+ }
+}
 function render(){
  const f={resumen:view.dashboard,venta:order,inventario:view.inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
+ labelTableFields(root);
  if(s.view==='resumen'){
    const details=document.createElement('details');
    details.className='live-analytics';
@@ -79,7 +88,7 @@ async function load(){
 }
 function wellFormedDraft(id,q){return Number.isSafeInteger(q)&&q>0&&s.w.products.some(p=>p.id===id);}
 function notify(msg){document.querySelector('#notice').textContent=msg;}
-function detail(html){document.querySelector('#detail-content').innerHTML=html;if(!dialog.open)dialog.showModal();}
+function detail(html){document.querySelector('#detail-content').innerHTML=html;labelTableFields(dialog);if(!dialog.open)dialog.showModal();}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
