@@ -35,3 +35,13 @@ body .brand:before{display:none}body .brand .monogram{display:grid;color:#fff;ba
   :is(.live,#detail) table[data-fields] button {min-height:36px}
   #detail {max-width:calc(100vw - 20px);box-sizing:border-box}
 }
+.mobile-units{display:none}
+@media(max-width:640px) and (orientation:portrait){
+ .live .mobile-total{display:flex;position:fixed;inset:auto 0 0;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:6;background:var(--surface);color:var(--text);border-top:1px solid var(--border)}
+ .live .mobile-units{display:block;color:var(--secondary);font-size:12px}
+ .live .mobile-total b{display:block;font-size:20px}
+ .live .mobile-total .btn{background:var(--active);color:var(--text);min-height:42px}
+ .live .content:has(.mobile-total){padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+ .live .cart{scroll-margin-top:68px}
+ .live.open .mobile-total{visibility:hidden}
+}

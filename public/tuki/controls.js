@@ -1,6 +1,6 @@
 function mobileMenu(){document.body.classList.toggle('nav-open')}
 function closeDetail(){$('detail').close()}
-const actions={reportSuppliers,reportPurchases,mobileMenu,closeDetail,addToCart,changeQty,clearCart,closeModal,deleteProduct,downloadInvoicePDF,editProduct,editProveedor,editUser,exportVentasExcel,exportVentasPDF,finalizeSale,importProveedorCatalog,importToInventory,logout,openCompraModal,openProductModal,openProveedorModal,openUserModal,saveConfig,showSection,toggleTheme,filterPOSProducts,loadProvProducts,renderCompras,renderInventory,handleGlobalSearch,renderProveedores,renderUsers,renderVentas,handleLogin,saveCompra,saveProduct,saveProveedor,saveUser,word,excelOne,preview,buyFrom,initSalesChart};
+const actions={viewOrder,reportSuppliers,reportPurchases,mobileMenu,closeDetail,addToCart,changeQty,clearCart,closeModal,deleteProduct,downloadInvoicePDF,editProduct,editProveedor,editUser,exportVentasExcel,exportVentasPDF,finalizeSale,importProveedorCatalog,importToInventory,logout,openCompraModal,openProductModal,openProveedorModal,openUserModal,saveConfig,showSection,toggleTheme,filterPOSProducts,loadProvProducts,renderCompras,renderInventory,handleGlobalSearch,renderProveedores,renderUsers,renderVentas,handleLogin,saveCompra,saveProduct,saveProveedor,saveUser,word,excelOne,preview,buyFrom,initSalesChart};
 for(const type of ['click','submit','change','input']){
  document.addEventListener(type,event=>{
   const control=event.target.closest('[data-'+type+']');if(!control)return;

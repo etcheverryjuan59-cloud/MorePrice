@@ -56,3 +56,10 @@ body [class*=text-slate-],body [class*=text-zinc-]{color:var(--muted)}body .text
   #comprasList .data{table-layout:fixed}
   #topProducts td{padding:9px 4px;font-size:12px}
 }
+.order-dock{display:none}
+@media(max-width:640px) and (orientation:portrait){
+ #section-pos{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ #section-pos .order-dock{display:flex;position:fixed;inset:auto 0 0;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:29;background:var(--card);color:var(--ink);border-top:1px solid var(--line)}
+ .order-dock small,.order-dock b{display:block}.order-dock small{color:var(--muted)}.order-dock b{font-size:20px}.order-dock .action{background:var(--selection);min-height:42px}
+ #section-pos .glass:has(>#cartItems){scroll-margin-top:68px}
+}
