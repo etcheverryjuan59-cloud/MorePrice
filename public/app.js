@@ -1,9 +1,11 @@
+import {buildFigure} from './tuki/model.js';
 import {posTotals} from './pos-totals.js';
 import {openImport} from './import.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
 import {getStockAlertThreshold,refreshStockAlertThreshold} from './stock-alerts.js';
+document.documentElement.dataset.theme=localStorage.getItem('tuki.theme')||'light';
 const root=document.querySelector('#app'), dialog=document.querySelector('#detail');
 const url=new URL(location.href);
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
@@ -51,17 +53,27 @@ function render(){
      stage.insertAdjacentHTML('afterend','<aside class="pool-pos" aria-label="Punto de venta"><h1>Punto de venta</h1><p>Venta en barra</p>'+order()+'</aside>');
    }
  }}
+function renderLogin(){
+ root.innerHTML=view.login();
+ buildFigure(root.querySelector('.model'));
+}
+let signedIn=false;
+async function accountAppearance(){
+ if(signedIn)return;
+ signedIn=true;
+ try{const {theme}=await api('/auth/appearance'); document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme)}catch{notify('Preferencia de cuenta no disponible.')}
+}
 async function load(){
  try{
- if(!event){root.innerHTML=view.picker((await api('/events')).events);return;}
- s.w=await api('/events/'+event+'/workspace');s.stale=false;
+ if(!event){const data=await api('/events');root.innerHTML=view.picker(data.events);await accountAppearance();return;}
+ s.w=await api('/events/'+event+'/workspace');s.stale=false;await accountAppearance();
  s.stockReceipts=JSON.parse(sessionStorage.getItem(storage()+':restocks')||'{}');
  const saved=JSON.parse(localStorage.getItem(storage())||'{}');pending=saved.pending;receipt=saved.receipt;
  const draft=JSON.parse(sessionStorage.getItem(storage()+':draft')||'[]');
  if(!cart.size&&!receipt)for(const [id,q] of draft)if(wellFormedDraft(id,q))cart.set(id,q);
  if(pending)for(const i of pending.body.items)cart.set(i.productId,Number(i.quantity));
  render();
- }catch(e){if(e.status===401){s.w=null;root.innerHTML=view.login();}else if(s.w&&!e.status){s.stale=true;render();}else{root.innerHTML='<main class="loading">'+view.esc(e.message)+' <a href="/app">Mis eventos</a> <button data-reload>Reintentar</button></main>';}}
+ }catch(e){if(e.status===401){signedIn=false;s.w=null;renderLogin();}else if(!event&&!s.w){renderLogin();notify('El servicio de cuentas no está disponible. Podés entrar a la demo.');}else if(s.w&&!e.status){s.stale=true;render();}else{root.innerHTML='<main class="loading">'+view.esc(e.message)+' <a href="/app">Mis eventos</a> <button data-reload>Reintentar</button></main>';}}
 }
 function wellFormedDraft(id,q){return Number.isSafeInteger(q)&&q>0&&s.w.products.some(p=>p.id===id);}
 function notify(msg){document.querySelector('#notice').textContent=msg;}
@@ -69,6 +81,16 @@ function detail(html){document.querySelector('#detail-content').innerHTML=html;i
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(b.hasAttribute('data-password')){
+     const field=b.closest('label').querySelector('input');
+     field.type=field.type==='password'?'text':'password';
+     b.textContent=field.type==='password'?'Mostrar':'Ocultar';
+   }
+   if(b.hasAttribute('data-theme')){
+     const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+     document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme);
+     if(signedIn)await api('/auth/appearance/'+theme,'PUT');
+   }
    if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
  if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
@@ -129,13 +151,14 @@ async function submitRestock(form, body) {
  notify('Reposición confirmada · '+view.n(result.quantityBefore)+' → '+view.n(result.quantityAfter)+' unidades');
 }
 document.addEventListener('submit',async e=>{
- e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button');if(submit.disabled)return;submit.disabled=true;
+ e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type=submit],button:not([type])');if(submit.disabled)return;submit.disabled=true;
  try{if(form.id==='login'){await api('/auth/login','POST',body);await load();}
  if(form.id==='access'){await api('/admin/events/'+event+'/access','PUT',body);await load();notify('Acceso guardado');}
  if(form.id==='newuser'){await api('/admin/users','POST',body);form.reset();notify('Usuario creado. Asignale acceso al evento.');}
  if(form.id==='restock')await submitRestock(form,body);
  }catch(err){notify(err.message);}finally{submit.disabled=false;}
 });
+if(!event)renderLogin();
 await load();
 refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});
 setInterval(()=>{if(!document.hidden&&s.w&&s.view==='resumen'&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);

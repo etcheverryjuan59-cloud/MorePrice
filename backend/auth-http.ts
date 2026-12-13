@@ -145,6 +145,19 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         reply(403, { error: 'Origen no permitido' });
         return;
       }
+      if (path === '/auth/appearance' || path === '/auth/appearance/light' || path === '/auth/appearance/dark') {
+        const user = await authenticateSession(request);
+        if (!user) { reply(401, {error:'Autenticación requerida'}); return; }
+        if (request.method === 'GET' && path === '/auth/appearance') {
+          const result = await query('SELECT appearance FROM more_price.users WHERE id=$1', [user]);
+          reply(200, {theme:result.rows[0].appearance});
+        } else if (request.method === 'PUT' && path !== '/auth/appearance') {
+          const theme = path.endsWith('/dark') ? 'dark' : 'light';
+          await query('UPDATE more_price.users SET appearance=$1 WHERE id=$2', [theme,user]);
+          reply(200, {theme});
+        } else reply(405, {error:'Método no permitido'});
+        return;
+      }
       if (path === '/events' || (path && /^\/events\/[^/]+\/(catalog|ledger|workspace)$/.test(path))) {
         await catalog(request, response);
         return;

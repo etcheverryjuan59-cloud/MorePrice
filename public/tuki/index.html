@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Tuki — Sistema de Gestión</title>
+<link href="assets/utilities.css" rel="stylesheet"/>
+<script src="assets/chart.js"></script>
+<script src="assets/xlsx.full.min.js"></script>
+<script src="assets/jspdf.umd.min.js"></script>
+<script src="assets/jspdf.plugin.autotable.min.js"></script>
+<link href="assets/all.min.css" rel="stylesheet"/>
+<style>
+
+    
+    :root {
+      --primary: #00853b;
+      --primary-dark: #4f46e5;
+      --accent: #00aa52;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --bg-dark: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.7);
+    }
+    
+    * { font-family: 'Inter', system-ui, sans-serif; }
+    
+    /* Tipografía inspirada en DICE — headlines ultra bold */
+    .dice-headline {
+      font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 0.92;
+      text-transform: uppercase;
+    }
+    
+    .dice-subhead {
+      font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+      min-height: 100vh;
+    }
+    
+    .glass {
+      background: rgba(30, 41, 59, 0.65);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    
+    /* Banner estilo DICE: alto contraste + tipografía pesada */
+    .banner-gradient {
+      background: #0a0a0a;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    
+    .banner-gradient::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: 
+        radial-gradient(circle at 80% 20%, rgba(99,102,241,0.25) 0%, transparent 50%),
+        radial-gradient(circle at 20% 80%, rgba(6,182,212,0.15) 0%, transparent 45%);
+      pointer-events: none;
+    }
+    
+    .banner-pattern {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 42%;
+      opacity: 0.12;
+      background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+    
+    .stat-card {
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(99, 102, 241, 0.25);
+    }
+    
+    .count-up {
+      font-variant-numeric: tabular-nums;
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    
+    .typewriter {
+      overflow: hidden;
+      white-space: nowrap;
+      border-right: 2px solid #00aa52;
+      animation: blink 0.7s step-end infinite;
+    }
+    
+    @keyframes blink {
+      50% { border-color: transparent; }
+    }
+    
+    .sidebar-item {
+      transition: all 0.2s ease;
+    }
+    .sidebar-item:hover, .sidebar-item.active {
+      background: linear-gradient(90deg, rgba(99,102,241,0.25) 0%, transparent 100%);
+      border-left: 3px solid #00853b;
+    }
+    
+    .product-card {
+      transition: all 0.2s ease;
+    }
+    .product-card:hover {
+      transform: scale(1.02);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+    
+    .btn-primary {
+      background: #fff;
+      color: #0a0a0a;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      transition: all 0.2s;
+    }
+    .btn-primary:hover {
+      background: #e5e5e5;
+      transform: translateY(-1px);
+    }
+    
+    .btn-primary-gradient {
+      background: linear-gradient(135deg, #00853b, #8b5cf6);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-primary-gradient:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+    
+    .modal-backdrop {
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+    }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    
+    .login-bg {
+      background: #0a0a0a;
+    }
+    
+    .login-card {
+      background: #111;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.5);
+    }
+    
+    .badge {
+      font-size: 0.65rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+    }
+    
+    /* Logo estilo DICE */
+    .logo-mark {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+      text-transform: uppercase;
+    }
+  </style>
+<link href="tuki.css" rel="stylesheet"/><link href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E" rel="icon"/></head>
+<body class="text-slate-200">
+<!-- ==================== LOGIN ==================== -->
+<div class="fixed inset-0 z-50 login-bg flex items-center justify-center p-4" id="loginScreen"><div class="login-head"><div class="brand"><svg aria-hidden="true" height="34" viewbox="0 0 34 34" width="34"><rect fill="#00853b" height="34" rx="9" width="34"></rect><path d="M8 9h19l-1 4h-7l-3 13h-5l3-13H7z" fill="white"></path></svg><b>Tuki</b></div><button aria-label="Cambiar apariencia" class="theme" data-click="toggleTheme()" type="button">☾</button></div><div aria-label="Cinco cubos verdes conectados que giran en tres dimensiones" class="scene" role="img"><div class="tilt"><div class="model" id="model"></div></div></div>
+<div class="login-card rounded-2xl p-8 w-full max-w-md shadow-2xl">
+<h1 class="login-title">Iniciar sesión</h1><p class="login-sub">Probá el panel con datos de demostración.</p>
+<form class="space-y-5" id="loginForm" data-submit="handleLogin(event)"><button class="btn-primary w-full py-3.5 rounded-full shadow-lg flex items-center justify-center gap-2" id="loginBtn" type="submit">Entrar a la demo</button><a class="account-link" href="/app?acceso=cuenta">Ingresar con mi cuenta</a></form>
+<p class="text-red-400 text-sm text-center mt-4 hidden" id="loginError"></p>
+</div>
+</div>
+<!-- ==================== APP PRINCIPAL ==================== -->
+<div class="hidden min-h-screen flex" id="app">
+<!-- SIDEBAR -->
+<aside class="w-64 glass border-r border-slate-700/50 flex flex-col fixed h-full z-40" id="sidebar">
+<div class="brand"><svg aria-hidden="true" height="34" viewbox="0 0 34 34" width="34"><rect fill="#00853b" height="34" rx="9" width="34"></rect><path d="M8 9h19l-1 4h-7l-3 13h-5l3-13H7z" fill="white"></path></svg><b id="companyNameDisplay">Tuki</b></div>
+<nav class="flex-1 py-4 overflow-y-auto">
+<div class="px-3 space-y-1">
+<a class="sidebar-item active flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="dashboard" href="#" data-click="showSection('dashboard')">
+<i class="fas fa-chart-pie w-5 text-center text-indigo-400"></i> Dashboard
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="pos" href="#" data-click="showSection('pos')">
+<i class="fas fa-cash-register w-5 text-center text-emerald-400"></i> Punto de Venta
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="inventory" href="#" data-click="showSection('inventory')">
+<i class="fas fa-boxes-stacked w-5 text-center text-amber-400"></i> Productos
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="users" href="#" data-click="showSection('users')">
+<i class="fas fa-users w-5 text-center text-sky-400"></i> Usuarios
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="caja" href="#" data-click="showSection('caja')">
+<i class="fas fa-wallet w-5 text-center text-violet-400"></i> Caja
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="proveedores" href="#" data-click="showSection('proveedores')">
+<i class="fas fa-truck w-5 text-center text-orange-400"></i> Proveedores
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="compras" href="#" data-click="showSection('compras')">
+<i class="fas fa-shopping-cart w-5 text-center text-pink-400"></i> Compras
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="ventas" href="#" data-click="showSection('ventas')">
+<i class="fas fa-file-invoice-dollar w-5 text-center text-teal-400"></i> Ventas y facturas
+          </a>
+<a class="sidebar-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium" data-section="config" href="#" data-click="showSection('config')">
+<i class="fas fa-cog w-5 text-center text-slate-400"></i> Configuración
+          </a>
+</div>
+</nav>
+<svg class="bars" height="43" viewbox="0 0 78 43" width="78"><path d="m2 37 9-12 13-3-9 13zM26 32l13-19 13-3-13 19z" fill="#078846"></path><path d="m50 26 16-23 12-3-16 23z" fill="currentColor"></path></svg>
+</aside>
+<!-- MAIN CONTENT -->
+<main class="flex-1 ml-64 min-h-screen">
+<!-- TOP BAR -->
+<header class="sticky top-0 z-30 glass border-b border-slate-700/50 px-6 py-3 flex items-center justify-between">
+<div class="flex items-center gap-4 flex-1"><button aria-label="Abrir navegación" id="menu" data-click="mobileMenu()">☰</button><span class="panel-label">Panel de control</span>
+<div class="relative w-full max-w-xl">
+<i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+<input class="w-full bg-zinc-900/80 border border-zinc-700 rounded-full py-2.5 pl-11 pr-4 text-sm text-white placeholder-slate-500 focus:border-white" id="globalSearch" data-input="handleGlobalSearch(this.value)" placeholder="Buscar en Tuki..." type="text"/>
+<div class="absolute top-full left-0 right-0 mt-1 glass rounded-xl shadow-2xl hidden max-h-80 overflow-y-auto z-50" id="searchResults"></div>
+</div>
+</div>
+<div class="tools"><time></time><span id="day"></span><span id="currentUserName">Admin</span><button aria-label="Cambiar apariencia" class="theme" data-click="toggleTheme()" type="button">☾</button><button aria-label="Configuración" data-click="showSection('config')">⚙</button><button aria-label="Cerrar sesión" data-click="logout()">⇥</button></div>
+</header>
+<!-- SECTIONS -->
+<div class="p-6">
+<!-- ========== DASHBOARD ========== -->
+<section class="section" id="section-dashboard">
+<!-- Banner estilo DICE — tipografía ultra bold -->
+<div class="banner"><h1>Dashboard</h1></div>
+<!-- Stats con count-up -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<div class="stat-card glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-slate-400 text-sm">Vendidos Hoy</span>
+<div class="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
+<i class="fas fa-shopping-bag text-indigo-400"></i>
+</div>
+</div>
+<p class="text-3xl font-bold count-up" data-target="247">0</p>
+<p class="text-xs text-emerald-400 mt-1"><i class="fas fa-arrow-up"></i> +12% vs ayer</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-slate-400 text-sm">Cobrados</span>
+<div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+<i class="fas fa-hand-holding-dollar text-emerald-400"></i>
+</div>
+</div>
+<p class="text-3xl font-bold count-up" data-prefix="$" data-target="18450">0</p>
+<p class="text-xs text-emerald-400 mt-1"><i class="fas fa-arrow-up"></i> +8.3%</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-slate-400 text-sm">En Caja</span>
+<div class="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center">
+<i class="fas fa-cash-register text-cyan-400"></i>
+</div>
+</div>
+<p class="text-3xl font-bold count-up" data-prefix="$" data-target="9230">0</p>
+<p class="text-xs text-slate-400 mt-1">Efectivo disponible</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-slate-400 text-sm">Tickets</span>
+<div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
+<i class="fas fa-receipt text-violet-400"></i>
+</div>
+</div>
+<p class="text-3xl font-bold count-up" data-target="89">0</p>
+<p class="text-xs text-slate-400 mt-1">Ticket promedio: $207</p>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Gráfico ventas por hora (líneas) -->
+<div class="lg:col-span-2 glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-semibold text-lg">Ventas por Hora</h3>
+<span class="text-xs text-slate-400">Hoy</span>
+</div>
+<div class="h-64">
+<canvas id="salesChart"></canvas>
+</div>
+</div>
+<!-- Top Productos con typewriter -->
+<div class="glass rounded-2xl p-5">
+<h3 class="font-semibold text-lg mb-4">Top Productos</h3>
+<div class="space-y-4" id="topProducts">
+<!-- Se llena por JS -->
+</div>
+</div>
+</div>
+</section>
+<!-- ========== PUNTO DE VENTA ========== -->
+<section class="section hidden" id="section-pos">
+<div class="banner"><h1>Punto de venta</h1></div>
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+<!-- Productos -->
+<div class="xl:col-span-2">
+<div class="flex gap-3 mb-4">
+<input class="flex-1 bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="posSearch" data-input="filterPOSProducts(this.value)" placeholder="Buscar producto por nombre o SKU..." type="text"/>
+<select class="bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="posCategory" data-change="filterPOSProducts()">
+<option value="">Todas las categorías</option>
+<option value="bebidas">Bebidas</option>
+<option value="snacks">Snacks</option>
+<option value="merch">Merchandising</option>
+</select>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" id="posProductsGrid">
+<!-- Se llena por JS -->
+</div>
+</div>
+<!-- Carrito / Pedido -->
+<div class="glass rounded-2xl p-5 sticky top-24 h-fit">
+<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
+<i class="fas fa-shopping-basket text-indigo-400"></i> Pedido Actual
+              </h3>
+<div class="space-y-3 max-h-64 overflow-y-auto mb-4" id="cartItems">
+<p class="text-slate-500 text-sm text-center py-6">Agregá productos al pedido</p>
+</div>
+<div class="border-t border-slate-700 pt-4 space-y-2 text-sm">
+<div class="flex justify-between">
+<span class="text-slate-400">Subtotal</span>
+<span id="cartSubtotal">$0.00</span>
+</div>
+<div class="flex justify-between">
+<span class="text-slate-400">IVA (22%)</span>
+<span id="cartIVA">$0.00</span>
+</div>
+<div class="flex justify-between text-lg font-bold pt-2 border-t border-slate-700">
+<span>Total</span>
+<span class="text-cyan-400" id="cartTotal">$0.00</span>
+</div>
+</div>
+<div class="mt-4 space-y-2">
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="paymentMethod">
+<option value="efectivo">Efectivo</option>
+<option value="debito">Débito</option>
+<option value="mercadopago">Mercado Pago</option>
+<option value="credito">Crédito</option>
+<option value="consignacion">Consignación</option>
+</select>
+<button class="btn-primary w-full py-3 rounded-full" data-click="finalizeSale()">
+                  Cobrar
+                </button>
+<button class="w-full py-2 rounded-xl text-sm text-slate-400 hover:text-white border border-slate-600 hover:border-slate-500" data-click="clearCart()">
+                  Vaciar carrito
+                </button>
+</div>
+</div>
+</div>
+</section>
+<!-- ========== INVENTARIO ========== -->
+<section class="section hidden" id="section-inventory">
+<div class="banner"><h1>Productos</h1></div>
+<div class="flex flex-wrap gap-3 mb-5">
+<input class="flex-1 min-w-[200px] bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="invSearch" data-input="renderInventory()" placeholder="Buscar por SKU o título..." type="text"/>
+<select class="bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="invStockFilter" data-change="renderInventory()">
+<option value="">Todo el stock</option>
+<option value="in">Con stock</option>
+<option value="out">Sin stock</option>
+<option value="low">Stock bajo (&lt;10)</option>
+</select>
+<button class="btn-primary px-5 py-2.5 rounded-full text-sm" data-click="openProductModal()">
+              + Nuevo Producto
+            </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="inventoryGrid">
+<!-- Se llena por JS -->
+</div>
+</section>
+<!-- ========== USUARIOS ========== -->
+<section class="section hidden" id="section-users">
+<div class="banner"><h1>Usuarios</h1></div>
+<div class="flex justify-between mb-5">
+<input class="bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-4 text-sm w-64" id="userSearch" data-input="renderUsers()" placeholder="Buscar usuario..." type="text"/>
+<button class="btn-primary px-5 py-2.5 rounded-full text-sm" data-click="openUserModal()">
+              + Nuevo Usuario
+            </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="usersGrid">
+<!-- Se llena por JS -->
+</div>
+</section>
+<!-- ========== CAJA ========== -->
+<section class="section hidden" id="section-caja">
+<div class="banner"><h1>Caja</h1></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Saldo Actual</p>
+<p class="text-3xl font-bold count-up text-cyan-400" data-prefix="$" data-target="9230">0</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Ingresos Hoy</p>
+<p class="text-3xl font-bold count-up text-emerald-400" data-prefix="$" data-target="18450">0</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Comprobantes</p>
+<p class="text-3xl font-bold count-up" data-target="89">0</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Ticket Promedio</p>
+<p class="text-3xl font-bold count-up" data-prefix="$" data-target="207">0</p>
+</div>
+</div>
+<div class="glass rounded-2xl p-5">
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-semibold">Últimos Movimientos</h3>
+<button class="text-sm text-indigo-400 hover:underline" data-click="showSection('ventas')">Ver todas las ventas →</button>
+</div>
+<div class="space-y-2" id="cajaMovements">
+<!-- Se llena por JS -->
+</div>
+</div>
+</section>
+<!-- ========== PROVEEDORES ========== -->
+<section class="section hidden" id="section-proveedores">
+<div class="banner"><h1>Proveedores</h1></div>
+<div class="flex justify-between mb-5">
+<input class="bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-4 text-sm w-64" id="provSearch" data-input="renderProveedores()" placeholder="Buscar proveedor..." type="text"/>
+<button class="btn-primary px-5 py-2.5 rounded-full text-sm" data-click="openProveedorModal()">
+              + Nuevo Proveedor
+            </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="proveedoresGrid">
+<!-- Se llena por JS -->
+</div>
+</section>
+<!-- ========== COMPRAS ========== -->
+<section class="section hidden" id="section-compras">
+<div class="banner"><h1>Compras</h1></div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Total Compras</p>
+<p class="text-2xl font-bold count-up" data-target="12">0</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Monto Total</p>
+<p class="text-2xl font-bold count-up" data-prefix="$" data-target="45600">0</p>
+</div>
+<div class="stat-card glass rounded-2xl p-5">
+<p class="text-slate-400 text-sm mb-1">Pendientes</p>
+<p class="text-2xl font-bold count-up text-amber-400" data-target="3">0</p>
+</div>
+</div>
+<div class="flex justify-between mb-5">
+<select class="bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="compraFilter" data-change="renderCompras()">
+<option value="">Todos los tipos</option>
+<option value="inventario">Para Productos / Venta</option>
+<option value="surtido">Surtido de Stock</option>
+<option value="sponsor">Sponsor / Evento (sin pago tradicional)</option>
+</select>
+<button class="btn-primary px-5 py-2.5 rounded-full text-sm" data-click="openCompraModal()">
+              + Nueva Compra
+            </button>
+</div>
+<div class="space-y-3" id="comprasList">
+<!-- Se llena por JS -->
+</div>
+</section>
+<!-- ========== VENTAS / FACTURAS ========== -->
+<section class="section hidden" id="section-ventas">
+<div class="banner"><h1>Ventas y facturas</h1></div>
+<div class="flex flex-wrap gap-3 mb-5">
+<input class="flex-1 min-w-[200px] bg-slate-800/60 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="ventasSearch" data-input="renderVentas()" placeholder="Buscar por Nº, cliente, producto..." type="text"/>
+<button class="px-4 py-2.5 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white" data-click="exportVentasExcel()">
+<i class="fas fa-file-excel mr-2"></i> Excel
+            </button>
+<button class="px-4 py-2.5 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-500 text-white" data-click="exportVentasPDF()">
+<i class="fas fa-file-pdf mr-2"></i> PDF
+            </button>
+</div>
+<div class="glass rounded-2xl overflow-hidden">
+<table class="w-full text-sm">
+<thead class="bg-slate-800/80 text-slate-400">
+<tr>
+<th class="text-left py-3 px-4">Nº</th>
+<th class="text-left py-3 px-4">Fecha</th>
+<th class="text-left py-3 px-4">Items</th>
+<th class="text-left py-3 px-4">Método</th>
+<th class="text-right py-3 px-4">Total</th>
+<th class="text-center py-3 px-4">Acciones</th>
+</tr>
+</thead>
+<tbody id="ventasTableBody">
+<!-- Se llena por JS -->
+</tbody>
+</table>
+</div>
+</section>
+<!-- ========== CONFIGURACIÓN ========== -->
+<section class="section hidden" id="section-config">
+<div class="banner"><h1>Configuración</h1></div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="glass rounded-2xl p-6 space-y-4">
+<h3 class="font-semibold text-lg mb-2">Datos de la Empresa</h3>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Nombre comercial</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgName" type="text" value="Tuki"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Título / Slogan</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgTitle" type="text" value="Sistema de Gestión de Eventos &amp; POS"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Dirección (ficticia)</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgAddress" type="text" value=""/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">RUT / Identificación</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgCuit" type="text" value=""/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Teléfono / Email</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgContact" type="text" value=""/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Logo (URL o base64)</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-4 text-sm" id="cfgLogo" placeholder="https://... o data:image/..." type="text"/>
+</div>
+<button class="btn-primary w-full py-3 rounded-full mt-2" data-click="saveConfig()">
+                Guardar Configuración
+              </button>
+</div>
+<div class="glass rounded-2xl p-6 space-y-4"><div class="appearance">Apariencia <button aria-label="Cambiar apariencia" class="theme" data-click="toggleTheme()" type="button">☾</button></div>
+<h3 class="font-semibold text-lg mb-2">Colores de la Plataforma</h3>
+<p class="text-sm text-slate-400 mb-4">Los colores se aplican visualmente en esta demo (variables CSS).</p>
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label class="block text-sm text-slate-400 mb-1">Color Primario</label>
+<input class="w-full h-12 rounded-xl cursor-pointer" id="cfgPrimary" type="color" value="#00853b"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Color Acento</label>
+<input class="w-full h-12 rounded-xl cursor-pointer" id="cfgAccent" type="color" value="#00aa52"/>
+</div>
+</div>
+<div class="mt-6 p-4 rounded-xl bg-slate-800/50 border border-slate-700">
+<p class="text-xs text-slate-400 mb-2">Vista previa</p>
+<div class="flex gap-2">
+<div class="w-12 h-12 rounded-xl" id="previewPrimary" style="background: #00853b"></div>
+<div class="w-12 h-12 rounded-xl" id="previewAccent" style="background: #00aa52"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<!-- ==================== MODALES ==================== -->
+<!-- Modal Producto -->
+<div class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" id="modalProduct">
+<div class="glass rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between mb-5">
+<h3 class="text-lg font-semibold" id="modalProductTitle">Nuevo Producto</h3>
+<button class="text-slate-400 hover:text-white" data-click="closeModal('modalProduct')"><i class="fas fa-times"></i></button>
+</div>
+<form class="space-y-4" id="productForm" data-submit="saveProduct(event)">
+<input id="prodId" type="hidden"/>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-sm text-slate-400 mb-1">SKU *</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodSku" required="" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Categoría</label>
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodCategory">
+<option value="bebidas">Bebidas</option>
+<option value="snacks">Snacks</option>
+<option value="merch">Merchandising</option>
+</select>
+</div>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Título / Nombre *</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodName" required="" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Descripción</label>
+<textarea class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodDesc" rows="2"></textarea>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-sm text-slate-400 mb-1">Precio Compra</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodCost" step="0.01" type="number"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Precio Venta *</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodPrice" required="" step="0.01" type="number"/>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-sm text-slate-400 mb-1">Stock</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodStock" type="number" value="0"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Imagen (URL)</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodImage" placeholder="https://..." type="text"/>
+</div>
+</div>
+<button class="btn-primary w-full py-3 rounded-full" type="submit">Guardar Producto</button>
+</form>
+</div>
+</div>
+<!-- Modal Usuario -->
+<div class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" id="modalUser">
+<div class="glass rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between mb-5">
+<h3 class="text-lg font-semibold" id="modalUserTitle">Nuevo Usuario</h3>
+<button class="text-slate-400 hover:text-white" data-click="closeModal('modalUser')"><i class="fas fa-times"></i></button>
+</div>
+<form class="space-y-4" id="userForm" data-submit="saveUser(event)">
+<input id="userId" type="hidden"/>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Nombre completo *</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userName" required="" type="text"/>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-sm text-slate-400 mb-1">Email</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userEmail" type="email"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Rol</label>
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userRole">
+<option value="admin">Administrador</option>
+<option value="cajero">Cajero</option>
+<option value="supervisor">Supervisor</option>
+<option>Vendedor</option><option>Almacén</option></select>
+</div>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Dirección</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userAddress" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Empresa / Área</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userCompany" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Foto (URL)</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="userPhoto" placeholder="https://..." type="text"/>
+</div>
+<button class="btn-primary w-full py-3 rounded-full" type="submit">Guardar Usuario</button>
+</form>
+</div>
+</div>
+<!-- Modal Proveedor -->
+<div class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" id="modalProveedor">
+<div class="glass rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between mb-5">
+<h3 class="text-lg font-semibold" id="modalProvTitle">Nuevo Proveedor</h3>
+<button class="text-slate-400 hover:text-white" data-click="closeModal('modalProveedor')"><i class="fas fa-times"></i></button>
+</div>
+<form class="space-y-4" id="provForm" data-submit="saveProveedor(event)">
+<input id="provId" type="hidden"/>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Nombre *</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="provName" required="" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Dirección</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="provAddress" type="text"/>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Descripción de la empresa</label>
+<textarea class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="provDesc" rows="2"></textarea>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Contacto</label>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="provContact" type="text"/>
+</div>
+<div class="border-t border-slate-700 pt-4">
+<label class="block text-sm text-slate-400 mb-2">Importar catálogo (simulado) (Excel simulado)</label>
+<p class="text-xs text-slate-500 mb-2">Formato esperado: SKU | Descripción | Precio</p>
+<button class="w-full py-2.5 rounded-xl border border-dashed border-slate-500 text-sm text-slate-300 hover:border-indigo-400 hover:text-indigo-300" data-click="importProveedorCatalog()" type="button">
+<i class="fas fa-file-import mr-2"></i> Simular importación de catálogo
+          </button>
+<div class="mt-2 text-xs text-slate-400 hidden" id="importPreview"></div>
+</div>
+<button class="btn-primary w-full py-3 rounded-full" type="submit">Guardar Proveedor</button>
+</form>
+</div>
+</div>
+<!-- Modal Compra -->
+<div class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" id="modalCompra">
+<div class="glass rounded-2xl p-6 w-full max-w-xl max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between mb-5">
+<h3 class="text-lg font-semibold">Nueva Compra</h3>
+<button class="text-slate-400 hover:text-white" data-click="closeModal('modalCompra')"><i class="fas fa-times"></i></button>
+</div>
+<form class="space-y-4" id="compraForm" data-submit="saveCompra(event)">
+<div>
+<label class="block text-sm text-slate-400 mb-1">Proveedor *</label>
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="compraProv" data-change="loadProvProducts()" required="">
+<option value="">Seleccionar proveedor...</option>
+</select>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Tipo de compra</label>
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="compraTipo">
+<option value="inventario">Para Productos / Venta en caja</option>
+<option value="surtido">Surtido de Stock</option>
+<option value="sponsor">Sponsor / Evento (sin pago tradicional)</option>
+</select>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Forma de pago</label>
+<select class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="compraPago">
+<option value="efectivo">Efectivo</option>
+<option value="debito">Débito</option>
+<option value="mercadopago">Mercado Pago</option>
+<option value="credito">Crédito</option>
+<option value="consignacion">Consignación</option>
+<option value="sin_pago">Sin pago (Sponsor)</option>
+</select>
+</div>
+<div>
+<label class="block text-sm text-slate-400 mb-1">Productos del proveedor</label>
+<div class="space-y-2 max-h-48 overflow-y-auto border border-slate-700 rounded-xl p-3" id="compraProducts">
+<p class="text-slate-500 text-sm">Seleccioná un proveedor primero</p>
+</div>
+</div>
+<button class="btn-primary w-full py-3 rounded-full" type="submit">Registrar Compra</button>
+</form>
+</div>
+</div>
+<!-- Toast -->
+<div class="fixed bottom-6 right-6 z-[100] hidden glass rounded-xl px-5 py-3 shadow-2xl flex items-center gap-3 max-w-sm" id="toast">
+<i class="fas fa-check-circle text-emerald-400" id="toastIcon"></i>
+<span class="text-sm" id="toastMsg"></span>
+</div>
+<script src="base.js"></script>
+<script src="tuki.js"></script><script src="figura.js"></script><script src="controls.js"></script></body>
+</html>

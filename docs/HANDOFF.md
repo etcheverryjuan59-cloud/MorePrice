@@ -325,3 +325,9 @@ Producción y main no modificados. PR #14 continúa pendiente de integración so
 PR #13. Siguiente unidad: decidir/instrumentar un rol de ejecución restringido
 para Neon (actualmente neondb_owner), mejorar lectura de PDFs compactos y completar
 prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal.
+
+## Tuki · Prelanzamiento
+
+Rama codex/tuki-prelanzamiento sobre main. Cambios en public, entrada de archivos estáticos local y acceso al prototipo. Se conserva el flujo autenticado de eventos.
+
+Verificado local a 1536 × 864 en Edge mediante Playwright. Acceso de demostración desde /app con un clic, navegación por nueve módulos en ambos temas, figura CSS de cinco cubos, carrito con IVA del 22 %, stock y archivos individuales XLSX, PDF y RTF. Se comprobó navegación móvil a 390 px y TypeScript sin errores. El prototipo conserva datos en memoria. La ruta de cuenta conserva autenticación y operaciones PostgreSQL. El diseño completo de la demo todavía no se ha conectado al conjunto de operaciones reales. La migración v0.7 de apariencia queda sin ejecutar. No se verificó sincronización entre dispositivos.

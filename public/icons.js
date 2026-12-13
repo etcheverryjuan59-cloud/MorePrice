@@ -14,5 +14,5 @@ const paths = {
   trend:'M3 17l6-6 4 3 8-9 M15 5h6v6', refresh:'M19 8a8 8 0 1 0 1 8 M19 3v5h-5', bag:'M4 8h16l1 13H3z M8 9V7a4 4 0 0 1 8 0v2'
 };
 export const icon = name => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||paths.list)+'"/></svg>';
-export const brand = '<span class="brand"><b class="monogram" aria-hidden="true">M</b><strong>MORE<span>PRICE</span></strong></span>';
+export const brand = '<span class="brand"><b class="monogram" aria-hidden="true">T</b><strong>Tuki</strong></span>';
 
