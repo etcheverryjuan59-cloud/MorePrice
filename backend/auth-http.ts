@@ -145,6 +145,27 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         reply(403, { error: 'Origen no permitido' });
         return;
       }
+      if (path === '/auth/preview-trial') {
+        const eventId = process.env.TUKI_PREVIEW_TRIAL_EVENT;
+        if (process.env.VERCEL_ENV !== 'preview' || !eventId || !/^[0-9a-f-]{36}$/i.test(eventId)) {
+          reply(404, {error:'Prueba no habilitada'}); return;
+        }
+        if (request.method !== 'POST') { reply(405, {error:'Método no permitido'}); return; }
+        const token = randomBytes(32).toString('base64url');
+        const result = await query(`
+          INSERT INTO more_price.sessions(user_id,token_hash,expires_at)
+          SELECT u.id,$2,now()+interval '8 hours'
+          FROM more_price.users u
+          JOIN more_price.event_users eu ON eu.user_id=u.id
+          JOIN more_price.events e ON e.id=eu.event_id
+          WHERE u.email=$3 AND u.status='ACTIVE' AND eu.event_id=$1 AND eu.role='OPERATOR'
+            AND e.status='ACTIVE' AND NOT EXISTS (SELECT FROM more_price.platform_admins a WHERE a.user_id=u.id)
+            AND NOT EXISTS (SELECT FROM more_price.event_users other WHERE other.user_id=u.id AND other.event_id<>eu.event_id)
+          RETURNING user_id`, [eventId,digest(token),'tuki-preview-'+eventId+'@example.invalid']);
+        if (!result.rows.length) { reply(403, {error:'Prueba no disponible'}); return; }
+        response.setHeader('Set-Cookie', cookie(token, sessionHours * 3600));
+        reply(200, {eventId}); return;
+      }
       if (path === '/auth/appearance' || path === '/auth/appearance/light' || path === '/auth/appearance/dark') {
         const user = await authenticateSession(request);
         if (!user) { reply(401, {error:'Autenticación requerida'}); return; }

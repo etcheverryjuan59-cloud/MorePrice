@@ -51,6 +51,13 @@ function render(){
 function renderLogin(){
  root.innerHTML=view.login();
  buildFigure(root.querySelector('.model'));
+ if(url.searchParams.get('prueba')==='1'){
+   const form=root.querySelector('#login');
+   const trial=document.createElement('button');
+   trial.type='button';trial.className='primary';trial.dataset.previewTrial='';
+   trial.textContent='Probar punto de venta';
+   form.querySelector('p').after(trial);
+ }
 }
 let signedIn=false;
 async function accountAppearance(){
@@ -76,6 +83,14 @@ function detail(html){document.querySelector('#detail-content').innerHTML=html;i
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(b.hasAttribute('data-preview-trial')){
+     b.disabled=true;
+     try{
+       const {eventId}=await api('/auth/preview-trial','POST',{});
+       location.assign('/app?'+new URLSearchParams({evento:eventId,vista:'venta'}));
+     }finally{b.disabled=false}
+     return;
+   }
    if(b.hasAttribute('data-password')){
      const field=b.closest('label').querySelector('input');
      field.type=field.type==='password'?'text':'password';
