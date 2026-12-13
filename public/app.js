@@ -22,16 +22,54 @@ const storage=()=> 'mp-sale:'+s.w.userId+':'+event;
 function photo(name){
  return slugs[name]?'<img class="photo" src="/pool/productos/'+slugs[name]+'.png" alt="">':'';
 }
+const portrait=matchMedia('(max-width:640px) and (orientation:portrait)');
+const sheet=document.createElement('dialog');
+sheet.className='order-sheet';
+sheet.setAttribute('aria-label','Pedido actual');
+sheet.innerHTML='<header><strong>Pedido actual</strong><button type="button" data-dismiss> Cerrar </button></header><div class="sheet-body"></div><div role="status"></div>';
+document.body.append(sheet);
+const sheetBody=sheet.querySelector('.sheet-body');
+let catalogY=0;
+function updateSheet(){
+ const content=root.querySelector('.pos-grid>.cart');
+ if(!content)return;
+ const y=sheetBody.scrollTop;
+ sheetBody.replaceChildren(content);
+ sheetBody.scrollTop=y;
+}
+function openOrder(){
+ catalogY=window.scrollY;
+ sheet.querySelector('[role=status]').textContent='';
+ updateSheet();
+ sheet.showModal();
+ sheetBody.scrollTop=0;
+}
+function closeOrder(){
+ if(busy)return;
+ if(receipt){localStorage.removeItem(storage());receipt=null;cart.clear()}
+ sheet.close();
+ sheetBody.replaceChildren();
+ render();
+ window.scrollTo(0,catalogY);
+}
+sheet.addEventListener('cancel',e=>{e.preventDefault();closeOrder()});
+sheet.addEventListener('click',e=>{
+ if(e.target.closest('[data-dismiss]')||e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)closeOrder();
+});
+portrait.addEventListener('change',()=>{
+ if(sheet.open&&!portrait.matches&&!busy)closeOrder();
+});
 function order(){
  const w=s.w, a=w.accounts.find(x=>x.currency===w.event.currency);
- if(receipt)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
+
+ if(receipt&&!sheet.open)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
  const products=w.products.filter(p=>p.currency===a?.currency),lines=products.filter(p=>cart.has(p.id));
  let totals, totalsError;
  try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
  const amount=totals?.total||'0.0000';
  const units=[...cart.values()].reduce((sum,qty)=>sum+qty,0);
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
+ return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div><button class="remove-line" data-remove="'+p.id+'" aria-label="Eliminar '+view.esc(p.name)+'" '+(pending?'disabled':'')+'>Eliminar</button></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function labelTableFields(container){
  for(const table of container.querySelectorAll('table[data-fields]')){
@@ -44,6 +82,13 @@ function labelTableFields(container){
 function render(){
  const f={resumen:view.dashboard,venta:order,inventario:view.inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
+ if(sheet.open){
+   sheet.querySelector('[data-dismiss]').disabled=busy;
+   if(receipt){
+     sheetBody.innerHTML='<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
+   }else updateSheet();
+   window.scrollTo(0,catalogY);
+ }
  labelTableFields(root);
  if(s.view==='resumen'){
    const details=document.createElement('details');
@@ -88,7 +133,7 @@ async function load(){
  }catch(e){if(e.status===401){signedIn=false;s.w=null;renderLogin();}else if(!event&&!s.w){renderLogin();notify('El servicio de cuentas no está disponible. Podés entrar a la demo.');}else if(s.w&&!e.status){s.stale=true;render();}else{root.innerHTML='<main class="loading">'+view.esc(e.message)+' <a href="/app">Mis eventos</a> <button data-reload>Reintentar</button></main>';}}
 }
 function wellFormedDraft(id,q){return Number.isSafeInteger(q)&&q>0&&s.w.products.some(p=>p.id===id);}
-function notify(msg){document.querySelector('#notice').textContent=msg;}
+function notify(msg){(sheet.open?sheet.querySelector('[role=status]'):document.querySelector('#notice')).textContent=msg;}
 function detail(html){document.querySelector('#detail-content').innerHTML=html;labelTableFields(dialog);if(!dialog.open)dialog.showModal();}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -117,7 +162,16 @@ document.addEventListener('click',async e=>{
  if(b.dataset.mode){modes[b.dataset.mode]=b.textContent;render();}
  if(b.dataset.hide){const key=b.dataset.hide;if(hiddenSeries.has(key))hiddenSeries.delete(key);else hiddenSeries.add(key);render();root.querySelector('[data-hide="'+key+'"]')?.focus();}
  if(b.matches('.mobile-menu'))document.querySelector('.layout').classList.toggle('open');
- if(b.hasAttribute('data-cart'))document.querySelector('.cart')?.scrollIntoView();
+ if(b.hasAttribute('data-cart')){
+   if(portrait.matches)openOrder();
+   else document.querySelector('.cart')?.scrollIntoView();
+ }
+ if(b.dataset.remove&&sheet.open&&!pending&&!busy){
+   cart.delete(b.dataset.remove);
+   sessionStorage.setItem(storage()+':draft',JSON.stringify([...cart]));
+   render();
+ }
+ if(b.hasAttribute('data-next')&&sheet.open){closeOrder();return}
  if(b.id==='close-detail')dialog.close();
  if(b.hasAttribute('data-reload'))await load();
  if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');location.href='/app';}
@@ -132,7 +186,7 @@ document.addEventListener('click',async e=>{
  }catch(err){
    if(err.status===409){localStorage.removeItem(storage());pending=null;await load();}
    notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
- }finally{busy=false;render();}}
+ }finally{busy=false;render();if(sheet.open&&!portrait.matches)closeOrder()}}
  }catch(err){notify(err.message);}
 });
 document.addEventListener('change',e=>{if(['period','banner-period'].includes(e.target.id)){url.searchParams.set('periodo',e.target.value);url.searchParams.delete('filtro');location.href=url.href;}});

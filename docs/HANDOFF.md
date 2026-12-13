@@ -350,3 +350,6 @@ Preview more-price-4xse4a3h4-armhel-ferreteria.vercel.app. En las pantallas de l
 
 ## Panel conectado en vertical y resumen del pedido
 Preview more-price-njgc4vew2-armhel-ferreteria.vercel.app. Verificado por navegador emulado en Dashboard, POS, Productos, Ventas y Caja a 320, 390 y 430 px. El total coincidió con el pedido al sumar dos unidades del mismo producto. El contador pasó por 2, 1 y 0; la barra permaneció visible al desplazar el catálogo y Ver pedido abrió el acceso al detalle. Se comprobó la tabla horizontal al girar a 844 × 390. Prueba de carrito sin cobro.
+
+## Pedido móvil en el POS conectado
+Preview more-price-576oif1sb-armhel-ferreteria.vercel.app. En vertical, Ver pedido abre un diálogo inferior con el mismo carrito y cobro en efectivo. Verificado en Edge emulado a 360 × 560. Se agregaron dos productos, se aumentó y redujo una cantidad, se eliminó una línea y se confirmó una venta del evento de prueba. Cerrar y Nueva venta devolvieron el catálogo a la posición original de 120 px.
