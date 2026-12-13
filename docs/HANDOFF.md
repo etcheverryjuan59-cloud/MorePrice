@@ -343,3 +343,7 @@ Abrir-Tuki.cmd inicia el POS en 18877 con un operador local de prueba y la auten
 Despliegue Preview verificado en more-price-ojnl2qdrr-armhel-ferreteria.vercel.app. Migración v0.7 aplicada al endpoint Neon de Preview después de comprobar el respaldo. La entrada /app?prueba=1 usa la protección del despliegue y permite iniciar una sesión operativa del evento de prueba móvil. Requiere VERCEL_ENV=preview y TUKI_PREVIEW_TRIAL_EVENT específico del despliegue. Se verificaron las restricciones de rol y evento en el código.
 
 Verificado con navegador nuevo emulado a 390 × 844 mediante enlace privado de Vercel. Una venta en efectivo por UYU 100 dejó el agua mineral en 29 unidades (antes 30) y el saldo en UYU 100 (antes 0). Venta, movimiento de stock y movimiento de caja corresponden a la operación 01a26d85-bbfc-74f6-b575-428bf221498b. La API guardó y devolvió el tema oscuro y se restauró el claro. Sin prueba en teléfono físico. Sin cambios en producción.
+
+## Ajuste móvil vertical · 13 de diciembre
+
+Preview more-price-4xse4a3h4-armhel-ferreteria.vercel.app. En las pantallas de la demo mostradas en las capturas, los indicadores se compactan y las filas de proveedores y comprobantes se redistribuyen en vertical. Verificado en navegador emulado a 320, 360, 390 y 430 px, con gráfico visible, sin desbordamiento de filas o controles y con apertura del detalle del comprobante. Al girar a 640 × 360 se recuperó la tabla horizontal.
