@@ -353,3 +353,6 @@ Preview more-price-njgc4vew2-armhel-ferreteria.vercel.app. Verificado por navega
 
 ## Pedido móvil en el POS conectado
 Preview more-price-576oif1sb-armhel-ferreteria.vercel.app. En vertical, Ver pedido abre un diálogo inferior con el mismo carrito y cobro en efectivo. Verificado en Edge emulado a 360 × 560. Se agregaron dos productos, se aumentó y redujo una cantidad, se eliminó una línea y se confirmó una venta del evento de prueba. Cerrar y Nueva venta devolvieron el catálogo a la posición original de 120 px.
+
+## Controles de cantidad en vertical
+Verificado en Preview con emulación táctil a 320, 390 y 430 px. Cada tarjeta permite restar y agregar con botones de 44 px, muestra la cantidad y comparte el carrito con Ver pedido. Se comprobó la edición en el panel, eliminación, retorno al catálogo, límite inferior y giro a horizontal sin registrar ventas.

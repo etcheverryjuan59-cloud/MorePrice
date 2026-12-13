@@ -58,7 +58,23 @@ sheet.addEventListener('click',e=>{
 });
 portrait.addEventListener('change',()=>{
  if(sheet.open&&!portrait.matches&&!busy)closeOrder();
+ else if(s.w&&s.view==='venta'&&!sheet.open)render();
 });
+function quantityControls(product){
+ const count=cart.get(product.id)||0;
+ const name=view.esc(product.name);
+ const locked=busy||pending;
+ return `<div class="qty" role="group" aria-label="Cantidad de ${name}">
+   <button type="button" data-minus="${product.id}" aria-label="Quitar una unidad de ${name}" ${locked||count===0?'disabled':''}>−</button>
+   <span aria-live="polite">${count}</span>
+   <button type="button" data-add="${product.id}" aria-label="Agregar una unidad de ${name}" ${locked||count>=Math.floor(Number(product.quantity))?'disabled':''}>+</button>
+ </div>`;
+}
+function productCard(product){
+ const info=photo(product.name)+'<span class="body"><strong>'+view.esc(product.name)+'</strong>'+view.money(product.price,product.currency)+'<small>'+view.n(product.quantity)+' disponibles</small></span>';
+ if(portrait.matches)return '<article class="product touch-product">'+info+quantityControls(product)+'</article>';
+ return '<button class="product" data-add="'+product.id+'" '+(pending||Number(product.quantity)<1?'disabled':'')+'>'+info+'</button>';
+}
 function order(){
  const w=s.w, a=w.accounts.find(x=>x.currency===w.event.currency);
 
@@ -69,7 +85,7 @@ function order(){
  const amount=totals?.total||'0.0000';
  const units=[...cart.values()].reduce((sum,qty)=>sum+qty,0);
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div><button class="remove-line" data-remove="'+p.id+'" aria-label="Eliminar '+view.esc(p.name)+'" '+(pending?'disabled':'')+'>Eliminar</button></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
+ return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(productCard).join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+quantityControls(p)+'<button class="remove-line" data-remove="'+p.id+'" aria-label="Eliminar '+view.esc(p.name)+'" '+(pending?'disabled':'')+'>Eliminar</button></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function labelTableFields(container){
  for(const table of container.querySelectorAll('table[data-fields]')){
