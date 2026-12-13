@@ -1,4 +1,4 @@
-param([ValidateSet('admin','op','lector')][string]$Cuenta, [switch]$Preview, [switch]$SegundoPlano)
+param([ValidateSet('admin','op','lector')][string]$Cuenta, [switch]$Preview, [switch]$SegundoPlano, [ValidateRange(1024,65535)][int]$Puerto=8795)
 $ErrorActionPreference='Stop'
 $qa=Join-Path $env:LOCALAPPDATA 'more-price-qa'
 if ($Cuenta) {
@@ -18,12 +18,12 @@ if ($LASTEXITCODE -ne 0) {
     & $ctl -D $data -l (Join-Path $qa 'postgres.log') -w start
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar la base de prueba.' }
 }
-$origin='http://127.0.0.1:8795'
+$origin='http://127.0.0.1:'+$Puerto
 function Test-Demo {
     try {
         $page=Invoke-WebRequest -UseBasicParsing -Uri ($origin+'/app') -TimeoutSec 2
     } catch { return $false }
-    if (-not ($page.Content.Contains('MORE PRICE') -and $page.Content.Contains('/pool.css'))) { return $false }
+    if (-not ($page.Content.Contains('Tuki') -and $page.Content.Contains('/pool.css'))) { return $false }
     try {
         $health=Invoke-RestMethod -Uri ($origin+'/ready') -TimeoutSec 7
         if ($health.ready -eq $true) { return $true }
@@ -51,7 +51,7 @@ try {
     $env:MORE_PRICE_PGPORT='55439'
     $env:MORE_PRICE_PGUSER='mp_demo_web'
     $env:PGAPPNAME='more-price-demo-local'
-    $env:PORT='8795'
+    $env:PORT=[string]$Puerto
     $env:MORE_PRICE_ORIGIN=$origin
     $node=Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
     if (-not $node) { $node=Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe' }

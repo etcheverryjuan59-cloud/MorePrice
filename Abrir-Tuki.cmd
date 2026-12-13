@@ -1,6 +1,9 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-set PORT=18876
-start "" "http://127.0.0.1:%PORT%/app"
-node --experimental-transform-types backend/start.mjs
+set "mpShell=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe"
+if not exist "%mpShell%" set "mpShell=pwsh.exe"
+"%mpShell%" -NoProfile -File "%~dp0backend\open-tuki-local.ps1"
+if errorlevel 1 (
+  pause
+  exit /b 1
+)

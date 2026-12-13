@@ -331,3 +331,9 @@ prueba desde datos móviles. El IVA mostrado sigue siendo informativo, no fiscal
 Rama codex/tuki-prelanzamiento sobre main. Cambios en public, entrada de archivos estáticos local y acceso al prototipo. Se conserva el flujo autenticado de eventos.
 
 Verificado local a 1536 × 864 en Edge mediante Playwright. Acceso de demostración desde /app con un clic, navegación por nueve módulos en ambos temas, figura CSS de cinco cubos, carrito con IVA del 22 %, stock y archivos individuales XLSX, PDF y RTF. Se comprobó navegación móvil a 390 px y TypeScript sin errores. El prototipo conserva datos en memoria. La ruta de cuenta conserva autenticación y operaciones PostgreSQL. El diseño completo de la demo todavía no se ha conectado al conjunto de operaciones reales. La migración v0.7 de apariencia queda sin ejecutar. No se verificó sincronización entre dispositivos.
+
+## Tuki · Operaciones de prelanzamiento
+
+Verificado local el 13 de diciembre con PostgreSQL 18, more_price_test en 55439 y servidor mp_demo_web. Aplicada la migración v0.7 con permiso de actualización de apariencia. Dos sesiones de Edge recuperaron el tema de la misma cuenta. Una venta de UYU 200,2002 en un evento exclusivo de prueba dejó una venta confirmada, stock de 10 a 8 y saldo de 0 a 200,2002. Se verificaron las pantallas de ventas, productos, caja y detalle de la operación, sin errores JavaScript.
+
+Abrir-Tuki.cmd inicia el POS en 18877 con un operador local de prueba y la autenticación habitual. Windows DPAPI protege la credencial fuera de Git. La demo estática sigue accesible desde el formulario. El Dashboard conserva el análisis por productos y medios de pago. Sin migración ni despliegue remoto.

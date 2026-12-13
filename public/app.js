@@ -30,29 +30,24 @@ function order(){
  try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
  const amount=totals?.total||'0.0000';
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
+ return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(p=>'<button class="product" data-add="'+p.id+'" '+(pending||Number(p.quantity)<1?'disabled':'')+'>'+photo(p.name)+'<span class="body"><strong>'+view.esc(p.name)+'</strong>'+view.money(p.price,p.currency)+'<small>'+view.n(p.quantity)+' disponibles</small></span></button>').join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+'<div class="qty"><button data-minus="'+p.id+'" '+(pending?'disabled':'')+'>−</button>'+cart.get(p.id)+'<button data-add="'+p.id+'" '+(pending?'disabled':'')+'>+</button></div></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function render(){
- const f={resumen:dashboard,venta:order,inventario:view.inventory,caja:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
+ const f={resumen:view.dashboard,venta:order,inventario:view.inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
  if(s.view==='resumen'){
-   const stage=root.querySelector('.stage');
-   const status=root.querySelector('.topbar .pill').outerHTML;
-   const count=s.w.products.filter(p=>Number(p.quantity)<=getStockAlertThreshold()).length;
-   root.querySelector('.topbar .pill').outerHTML='<div class="toolbar"><button data-alerts aria-label="Ver alertas de stock">'+icon('bell')+'<b>'+count+'</b></button><button data-profile aria-label="Ver mi usuario">'+icon('user')+'</button></div>';
-   const period=root.querySelector('#period');period.id='banner-period';
-   stage.querySelector('.topbar').insertAdjacentHTML('afterend','<div class="pool-banner"><img src="/pool/branding/banner-superior.png" alt="PoolXParty · Eventos y Experiencias"><div class="banner-meta">'+period.outerHTML+icon('calendar')+' '+view.date(s.w.event.startsAt)+' '+status+'</div></div>');
-   period.remove();
-   stage.classList.add('summary-stage');
+   const details=document.createElement('details');
+   details.className='live-analytics';
+   details.innerHTML='<summary>Análisis por producto y medio de pago</summary>'+dashboard(s);
+   root.querySelector('.content').append(details);
+   details.open=s.analyticsOpen||false;
+   details.ontoggle=()=>{if(details.isConnected)s.analyticsOpen=details.open};
    for(const key of hiddenSeries){
-     root.querySelector('[data-series="'+key+'"]')?.setAttribute('display','none');
-     root.querySelector('[data-hide="'+key+'"]')?.setAttribute('aria-pressed','false');
+     details.querySelector('[data-series="'+key+'"]')?.setAttribute('display','none');
+     details.querySelector('[data-hide="'+key+'"]')?.setAttribute('aria-pressed','false');
    }
-   if(s.w.event.role!=='VIEWER'){
-     root.querySelector('.layout').classList.add('triptych');
-     stage.insertAdjacentHTML('afterend','<aside class="pool-pos" aria-label="Punto de venta"><h1>Punto de venta</h1><p>Venta en barra</p>'+order()+'</aside>');
-   }
- }}
+ }
+}
 function renderLogin(){
  root.innerHTML=view.login();
  buildFigure(root.querySelector('.model'));
@@ -108,7 +103,7 @@ document.addEventListener('click',async e=>{
  if(b.hasAttribute('data-pay')&&!busy){busy=true;
  try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:posTotals(s.w.products,cart).total,items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
  localStorage.setItem(storage(),JSON.stringify({pending}));render();
- receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');notify('');
+ receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');notify('');await load();
  }catch(err){
    if(err.status===409){localStorage.removeItem(storage());pending=null;await load();}
    notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
