@@ -356,3 +356,8 @@ Preview more-price-576oif1sb-armhel-ferreteria.vercel.app. En vertical, Ver pedi
 
 ## Controles de cantidad en vertical
 Verificado en Preview con emulación táctil a 320, 390 y 430 px. Cada tarjeta permite restar y agregar con botones de 44 px, muestra la cantidad y comparte el carrito con Ver pedido. Se comprobó la edición en el panel, eliminación, retorno al catálogo, límite inferior y giro a horizontal sin registrar ventas.
+
+## 14 de diciembre · Importación, exportación y ticket
+Verificado localmente en evento aislado de PostgreSQL 18. XLS y PDF con texto extraídos, XLSX validado y confirmado, recuperación tras perder respuesta en 390 px. Stock de 10 a 12,5 en un único movimiento. Sin sesión 401 y rol de lectura 403. Se separó la carga de bibliotecas del límite de lectura tras dos tiempos agotados. Pruebas de formato, fórmulas, OCR, tamaño y totales aprobadas.
+Demo local: navegación por nueve secciones, catálogo simulado sin duplicar SKU y stock inicial cero, compra de cuatro unidades, reportes XLSX de compras y proveedores y exportaciones individuales y generales XLSX, PDF y RTF sin variación de stock.
+Preview more-price-muz41icjh-armhel-ferreteria.vercel.app: navegación de operador por seis vistas, detalle de producto, descarga de ticket desde Ventas y comparación de existencias, saldos y número de operaciones. Ticket de 80 × 124 mm en ambos flujos, solo se presenta desglose de IVA si está registrado. Pendientes de verificación exhaustiva los formularios de administración y la impresión en papel.

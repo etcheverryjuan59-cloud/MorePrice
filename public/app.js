@@ -75,10 +75,13 @@ function productCard(product){
  if(portrait.matches)return '<article class="product touch-product">'+info+quantityControls(product)+'</article>';
  return '<button class="product" data-add="'+product.id+'" '+(pending||Number(product.quantity)<1?'disabled':'')+'>'+info+'</button>';
 }
+function ticketButton(id){
+ return '<button type="button" class="btn" data-ticket="'+view.esc(id)+'">Descargar ticket PDF</button>';
+}
 function order(){
  const w=s.w, a=w.accounts.find(x=>x.currency===w.event.currency);
 
- if(receipt&&!sheet.open)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
+ if(receipt&&!sheet.open)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p>'+ticketButton(receipt.operationId)+'<button class="primary" data-next>Nueva venta</button></section>';
  const products=w.products.filter(p=>p.currency===a?.currency),lines=products.filter(p=>cart.has(p.id));
  let totals, totalsError;
  try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
@@ -101,7 +104,7 @@ function render(){
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
    if(receipt){
-     sheetBody.innerHTML='<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p><button class="primary" data-next>Nueva venta</button></section>';
+     sheetBody.innerHTML='<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p>'+ticketButton(receipt.operationId)+'<button class="primary" data-next>Nueva venta</button></section>';
    }else updateSheet();
    window.scrollTo(0,catalogY);
  }
@@ -191,7 +194,20 @@ document.addEventListener('click',async e=>{
  if(b.id==='close-detail')dialog.close();
  if(b.hasAttribute('data-reload'))await load();
  if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');location.href='/app';}
- if(b.dataset.op)detail(view.operation(s,s.w.operations.find(o=>o.id===b.dataset.op)));
+ if(b.dataset.op){
+   const operation=s.w.operations.find(o=>o.id===b.dataset.op);
+   detail(view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
+ }
+ if(b.dataset.ticket){
+   const sale=s.w.operations.find(o=>o.id===b.dataset.ticket&&o.saleId);
+   if(!sale)throw new Error('Actualizá Ventas para descargar el ticket.');
+   downloadTukiTicket({
+     id:sale.saleId,name:s.w.event.name,currency:sale.currency,total:sale.total,
+     date:new Date(sale.at).toLocaleString('es-UY',{timeZone:'America/Montevideo'}),
+     method:sale.payments.map(p=>p.method==='CASH'?'Efectivo':p.method).join(', '),
+     items:sale.items.map(item=>({...item,qty:view.n(item.quantity)}))
+   });
+ }
  if(b.dataset.product)detail(view.productDetail(s,s.w.products.find(p=>p.id===b.dataset.product)));
  if((b.dataset.add||b.dataset.minus)&&!pending&&!busy){const id=b.dataset.add||b.dataset.minus,p=s.w.products.find(x=>x.id===id),q=Math.min(Math.floor(Number(p.quantity)),(cart.get(id)||0)+(b.dataset.add?1:-1));if(q>0)cart.set(id,q);else cart.delete(id);sessionStorage.setItem(storage()+':draft',JSON.stringify([...cart]));render();}
  if(b.hasAttribute('data-next')){localStorage.removeItem(storage());receipt=null;cart.clear();await load();}

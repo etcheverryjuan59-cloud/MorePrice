@@ -840,68 +840,12 @@
     }
     
     function downloadInvoicePDF(ventaId) {
-      const v = ventas.find(x => x.id === ventaId);
-      if (!v) return;
-      
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
-      
-      // Header
-      doc.setFontSize(18);
-      doc.setTextColor(99, 102, 241);
-      doc.text(companyConfig.name, 14, 20);
-      doc.setFontSize(9);
-      doc.setTextColor(100);
-      doc.text(companyConfig.address, 14, 27);
-      doc.text('RUT: ' + companyConfig.cuit, 14, 32);
-      doc.text(companyConfig.contact, 14, 37);
-      
-      doc.setFontSize(14);
-      doc.setTextColor(0);
-      doc.text('Demo sin valor fiscal', 140, 20);
-      doc.setFontSize(10);
-      doc.text(v.id, 140, 28);
-      doc.text(v.date, 140, 34);
-      
-      // Items
-      const rows = v.items.map(i => [
-        i.sku || '—',
-        i.name,
-        i.qty,
-        '$' + i.price,
-        '$' + (i.qty * i.price)
-      ]);
-      
-      doc.autoTable({
-        startY: 48,
-        head: [['Código', 'Descripción', 'Cant.', 'P. Unit.', 'Subtotal']],
-        body: rows,
-        theme: 'striped',
-        headStyles: { fillColor: [99, 102, 241] }
+      const sale = ventas.find(v => v.id === ventaId);
+      if (!sale) return;
+      downloadTukiTicket({
+        ...sale, name:companyConfig.name, currency:'UYU',
+        items:sale.items.map(item=>({...item,amount:item.price*item.qty}))
       });
-      
-      const finalY = doc.lastAutoTable.finalY + 10;
-      const sub = v.subtotal ?? v.total;
-      const iva = v.iva ?? (v.total - sub);
-      
-      doc.setFontSize(10);
-      doc.text('Subtotal:', 140, finalY);
-      doc.text('$' + sub.toLocaleString(), 175, finalY, { align: 'right' });
-      doc.text(v.iva == null ? 'IVA sin desglose' : 'IVA registrado:', 140, finalY + 6);
-      doc.text('$' + iva.toLocaleString(), 175, finalY + 6, { align: 'right' });
-      doc.setFontSize(12);
-      doc.setFont(undefined, 'bold');
-      doc.text('TOTAL:', 140, finalY + 14);
-      doc.text('$' + v.total.toLocaleString(), 175, finalY + 14, { align: 'right' });
-      
-      doc.setFontSize(9);
-      doc.setFont(undefined, 'normal');
-      doc.setTextColor(120);
-      doc.text('Método de pago: ' + v.method, 14, finalY + 20);
-      doc.text('¡Gracias por su compra!', 14, finalY + 28);
-      
-      doc.save(`Tuki_${v.id}.pdf`);
-      showToast('Factura PDF descargada', 'success');
     }
 
     // ==================== CONFIG ====================

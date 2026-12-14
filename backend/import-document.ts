@@ -12,8 +12,18 @@ export async function extractDocument(filename: string, bytes: Buffer): Promise<
  return new Promise((resolve,reject)=>{
   const worker=new Worker(new URL('./import-worker.mjs',import.meta.url),{workerData:{format,bytes},
    resourceLimits:{maxOldGenerationSizeMb:128},stdout:true,stderr:true});
-  const timer=setTimeout(()=>{void worker.terminate();reject(new SaleError(422,'El documento excedió el tiempo de lectura'));},10000);
-  worker.once('message',message=>{
+  // Separar la carga de la biblioteca del límite de lectura del archivo.
+  const timeout=()=>{
+   void worker.terminate();
+   reject(new SaleError(422,'El documento excedió el tiempo de lectura'));
+  };
+  let timer=setTimeout(timeout,30000);
+  worker.on('message',message=>{
+   if(message.ready){
+    clearTimeout(timer);
+    timer=setTimeout(timeout,10000);
+    return;
+   }
    clearTimeout(timer);void worker.terminate();
    if(message.error)reject(new SaleError(422,message.error));else resolve(message.tables);
   });

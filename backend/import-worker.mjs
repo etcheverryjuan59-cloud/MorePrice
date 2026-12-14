@@ -1,6 +1,6 @@
 
 import {parentPort,workerData} from 'node:worker_threads';
-import * as XLSX from 'xlsx';
+
 
 const MAX_ROWS=1001, MAX_COLUMNS=40;
 function table(name, rows, warnings=[]) {
@@ -11,6 +11,7 @@ async function extract() {
  const bytes=new Uint8Array(workerData.bytes);
  if(workerData.format==='pdf'){
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  parentPort.postMessage({ready:true});
   const task=getDocument({data:bytes,isEvalSupported:false,useSystemFonts:false,disableFontFace:true});
   const doc=await task.promise;
   try{
@@ -37,6 +38,8 @@ async function extract() {
    return [table('PDF',rows,['Revisá las columnas extraídas: el PDF puede separar una descripción en varias celdas.'])];
   }finally{await task.destroy();}
  }
+ const XLSX=await import('xlsx');
+ parentPort.postMessage({ready:true});
  const book=XLSX.read(bytes,{type:'array',cellFormula:true,cellText:true,sheetRows:MAX_ROWS+1});
  if(book.SheetNames.length>10)throw Error('Máximo 10 hojas');
  return book.SheetNames.map(name=>{
