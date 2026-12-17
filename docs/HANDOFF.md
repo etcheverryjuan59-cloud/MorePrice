@@ -36,7 +36,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
-| 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes del panel conectado, importación, IVA, menú y consistencia de la demo | Verificado local, 12 pruebas en serie |
+| 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes, importación, IVA, móvil, demo y recuperación de operaciones | Verificado local, 13 de 13 pruebas en serie |
 | 2026-11-27 | Codex | `main` | Consolidación en GitHub, directriz de continuidad, versiones `v0.1.x` | Verificado local (según PROJECT_STATE.md) |
 | 2026-11-28 | Claude | `claude/coordinacion-codex` | Protocolo de coordinación, HANDOFF.md y CLAUDE.md. Solo documentación | Revisado estáticamente |
 
@@ -366,7 +366,7 @@ Preview more-price-muz41icjh-armhel-ferreteria.vercel.app: navegación de operad
 
 ## 17 de diciembre · Tuki en prelanzamiento
 
-**Verificado local** en PostgreSQL 18 aislado y Edge. El comando `node tests/verify-tuki.mjs` aprobó las 12 pruebas. Se ejecuta desde la raíz del repositorio con el entorno de QA local cargado, base `more_price_test`, host de bucle local y puerto 55439. Crea eventos ficticios independientes. Para repetir un subconjunto se pasan las rutas de prueba como argumentos. Ejecutar en serie evita que varias instancias del navegador compitan por memoria. También pasaron la comprobación de tipos, las consultas por evento y pruebas de autenticación y permisos.
+**Verificado local** en PostgreSQL 18 aislado y Edge. El comando `node tests/verify-tuki.mjs` aprobó las 13 pruebas. Se ejecuta desde la raíz del repositorio con el entorno de QA local cargado, base `more_price_test`, host de bucle local y puerto 55439. Crea eventos ficticios independientes. Para repetir un subconjunto se pasan las rutas de prueba como argumentos. Ejecutar en serie evita que varias instancias del navegador compitan por memoria. También pasaron la comprobación de tipos, las consultas por evento y pruebas de autenticación y permisos.
 
 - **Panel conectado.** Productos, Ventas, Caja y Movimientos exportan XLSX a partir de los datos visibles del evento y los filtros de la tabla. Ventas incluye hojas de artículos y cobros. El catálogo ahora devuelve el código de producto para buscar y exportar. Una venta de UYU 100 descontó una unidad de 10. Descargar cuatro Excel y dos tickets PDF conservó el inventario, el historial y el saldo de UYU 100.
 - **Importación de stock.** Cambiar archivo, hoja o mapeo invalida la previsualización anterior. Se ignoran respuestas desactualizadas y se conserva la operación en curso al reabrir el diálogo. Los ingresos se confirman por fila. Se recuperó una respuesta perdida sin repetir el ingreso de 2,5 unidades. La cantidad final fue 12,5 con un movimiento. Se probaron XLS, XLSX y PDF de texto. Los PDF escaneados requieren OCR. El reporte de existencias es para consulta, importar cantidades suma unidades.
@@ -382,3 +382,11 @@ En la demo se abrieron las nueve secciones. Se verificaron los Excel de proveedo
 3. Probar el ticket de 80 mm en impresora física y el flujo de caja en un teléfono con red intermitente. Los tickets actuales son demostrativos y carecen de valor fiscal.
 
 Sin migraciones de esquema ni cambios en producción. El acceso de prueba es exclusivo de Preview. Mantener los enlaces privados fuera del repositorio.
+
+### Interrupción de red y lectura en móvil
+
+**Verificado local**. Se adaptó `tests/verify-interface.mjs` al acceso actual, al panel inferior y a las rutas de Tuki. Se incorporó a `tests/verify-tuki.mjs` como decimotercera prueba. Administración habilitó a un operador y un lector. Tras perder la respuesta de una venta ya registrada, la recarga y el reintento recuperaron la misma clave, venta y operación. El organizador vio los UYU 200 sin recargar. Se repitió la interrupción al reponer 3,25 unidades. La secuencia de stock fue 10 → 8 → 11,25 y la caja quedó en UYU 200.
+
+Se amplió la escala horaria del gráfico en vertical y se mejoró la lectura del total, la referencia y las acciones de la venta confirmada. Se verificaron los temas claro y oscuro, el ancho de 320 px y el regreso a la presentación habitual al girar el dispositivo.
+
+**Verificado en Preview** sobre `132969a`. Acceso de operador en sesión nueva, menú, cantidades, edición y retorno al catálogo, rotación, seis módulos, cuatro libros de Excel y ticket de venta. Se comparó el evento antes y después de las descargas y se conservaron las existencias, los saldos y las operaciones. El último ajuste del gráfico y la confirmación es posterior a esa comprobación.

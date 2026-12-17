@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright-core';
 import { resolve } from 'node:path';
 
-const requireBackend = createRequire(new URL('../backend/package.json', import.meta.url));
-const { chromium } = requireBackend('playwright-core');
 const origin = new URL(process.env.MORE_PRICE_ORIGIN || 'http://127.0.0.1:8791');
 const fixture = JSON.parse(await readFile(process.env.MORE_PRICE_QA_FIXTURE, 'utf8'));
 const evidence = resolve(process.env.MORE_PRICE_QA_DIR || 'docs/evidencia');
-const browser = await chromium.launch({executablePath:process.env.MORE_PRICE_CHROMIUM,headless:true});
+const browser = await chromium.launch({
+  executablePath:process.env.MORE_PRICE_CHROMIUM,headless:true,args:['--disable-gpu'],
+  channel:!process.env.MORE_PRICE_CHROMIUM&&process.platform==='win32'?'msedge':undefined,
+});
 const errors = [];
 const timings = [];
 function protectedHeaders(request) {
@@ -34,7 +35,8 @@ async function signIn(role, touch = false) {
       url:origin.origin,secure:true,httpOnly:true,sameSite:'Lax'}]);
   }
   const page = await context.newPage();
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(60000);
+  page.setDefaultNavigationTimeout(90000);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('requestfinished',request=>{
     const path = new URL(request.url()).pathname;
@@ -47,7 +49,7 @@ async function signIn(role, touch = false) {
   await page.locator('#login [name=password]').fill(process.env['MORE_PRICE_'+role.toUpperCase()+'_PASSWORD']);
   const [login] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname === '/auth/login'),
-    page.locator('#login button').click()
+    page.locator('#login button[type=submit]').click()
   ]);
   assert.equal(login.status(), 200, role + ' · HTTP ' + login.status());
   await page.getByRole('heading',{name:'Mis eventos'}).waitFor();
@@ -75,15 +77,17 @@ try {
     assert.equal(response.status(),200);
     await admin.getByRole('cell',{name:fixture.users[key].email}).waitFor();
   }
-  await admin.getByRole('link',{name:'Resumen',exact:true}).click();
+  await admin.locator('.rail [href*="vista=resumen"]').click();
   const op=await signIn('op',true);
   await op.locator('.event-card[href*="'+fixture.eventId+'"]').click();
   await op.getByRole('heading',{name:'Punto de venta',exact:true}).waitFor();
-  const water=op.locator('button.product').filter({hasText:'Agua mineral'});
+  const water=op.locator('.product').filter({hasText:'Agua mineral'});
   await water.tap();
   await water.tap();
   await op.locator('.sum').filter({hasText:'200'}).waitFor();
   for (const size of Object.keys(sizes)) await capture(op,'punto-de-venta',size);
+  await op.locator('[data-cart]').tap();
+  await op.locator('.order-sheet[open] .sum').filter({hasText:'200'}).waitFor();
   let firstKey, recoveredKey, firstSale, secondSale;
   await op.route('**'+salePath,async route=>{
     if (!firstKey) {
@@ -101,6 +105,7 @@ try {
   await op.getByRole('button',{name:'Recuperar confirmación'}).waitFor({state:'visible'});
   await op.locator('[data-pay]:enabled').waitFor();
   await op.reload();
+  await op.locator('[data-cart]').tap();
   const [retried]=await Promise.all([
     op.waitForResponse(r=>new URL(r.url()).pathname===salePath),
     op.getByRole('button',{name:'Recuperar confirmación'}).tap(),
@@ -112,15 +117,36 @@ try {
   await op.getByRole('heading',{name:'Venta confirmada'}).waitFor();
   await op.getByText(firstSale.operationId,{exact:true}).waitFor();
   await capture(op,'confirmacion','movil');
+  const ref=op.locator('.order-sheet .ref');
+  await op.locator('html').evaluate(el=>el.dataset.theme='dark');
+  await capture(op,'confirmacion-oscura','movil');
+  assert(await ref.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await op.locator('html').evaluate(el=>el.dataset.theme='light');
   await op.getByRole('button',{name:'Nueva venta'}).tap();
   await water.filter({hasText:'8 disponibles'}).waitFor();
+  await op.context().close();
   // A second signed-in browser represents the organizer. Wait for the
   // automatic refresh without navigating, reopening or reloading its page.
   await admin.bringToFront();
-  await admin.locator('.metric .number').first().filter({hasText:'200'}).waitFor({timeout:35000});
-  assert.deepEqual((await admin.locator('.metric .number').allTextContents()).map(v=>v.replace(/\s+/g,'')),['UYU200','UYU200','UYU200']);
+  const metrics=admin.locator('.content > .cards .metric .number:visible');
+  await metrics.first().filter({hasText:'200'}).waitFor({timeout:35000});
+  assert.deepEqual((await metrics.allTextContents()).map(v=>v.replace(/\s+/g,'')),['UYU200','UYU200','UYU200']);
   for (const size of Object.keys(sizes)) await capture(admin,'panel',size);
+  await admin.locator('.hourly-mobile').waitFor();
+  assert.equal(await admin.locator('.hourly-mobile circle').count(),1);
+  await admin.locator('html').evaluate(el=>el.dataset.theme='dark');
+  await admin.setViewportSize({width:320,height:640});
+  assert(await admin.locator('.hourly-mobile').evaluate(svg=>{
+    const box=svg.getBoundingClientRect();
+    return [...svg.querySelectorAll('text')].every(label=>{
+      const rect=label.getBoundingClientRect();
+      return rect.left>=box.left && rect.right<=box.right && rect.height>=10;
+    });
+  }),'las etiquetas del gráfico deben poder leerse a 320 px');
+  await capture(admin,'panel-oscuro','movil');
+  await admin.locator('html').evaluate(el=>el.dataset.theme='light');
   await admin.setViewportSize({width:1440,height:960});
+  await admin.locator('.hourly-mobile').waitFor({state:'detached'});
   await admin.getByRole('button',{name:/Venta en efectivo/}).click();
   const dialog=admin.getByRole('dialog');
   const detail=await dialog.innerText();
@@ -138,7 +164,8 @@ try {
   const forbidden=new URL(eventUrl);forbidden.searchParams.set('vista','venta');
   await viewer.goto(forbidden.href);
   await viewer.getByText('Permiso insuficiente.').waitFor();
-  await admin.getByRole('link',{name:'Inventario',exact:true}).click();
+  await viewer.context().close();
+  await admin.locator('.rail [href*="vista=inventario"]').click();
   const waterRow=admin.getByRole('row').filter({hasText:'Agua mineral'});
   await waterRow.getByRole('button',{name:'Ver producto'}).click();
   const form=admin.locator('#restock');

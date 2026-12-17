@@ -41,9 +41,25 @@ export function shell(s,body){
  <section class="stage"><header class="topbar"><div class="crumb"><button class="mobile-menu" aria-label="Abrir navegación">${icon('menu')}</button><a href="/app">Panel de control</a>${icon('chevron')}<b>${esc(event.name)}</b></div><div class="actions"><span class="operator">${esc(identity.name)}</span><button data-theme class="btn" aria-label="Cambiar apariencia">☀ / ☾</button><button class="btn" data-logout aria-label="Cerrar sesión">${icon('exit')}</button></div></header>
  <div class="live-banner"><h1>${esc(labels[s.view]||'Dashboard')}</h1></div><main class="content"><div class="live-tools">${period}${pos}</div>${s.stale?'<p class="warning" role="alert">Conexión interrumpida. <button class="linkbtn" data-reload>Reintentar</button></p>':''}${body}</main></section></div>`;
 }
+const hourOfDay=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:zone});
+const shortAmount=new Intl.NumberFormat('es-UY',{notation:'compact',maximumFractionDigits:1});
 function graph(ops,cur){
  const hours=Array(24).fill(0);
- for(const o of ops) if(o.saleId&&o.currency===cur) hours[Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:zone}).format(new Date(o.at)))]+=Number(o.total);
+ for(const o of ops) if(o.saleId&&o.currency===cur) hours[Number(hourOfDay.format(new Date(o.at)))]+=Number(o.total);
+ if(globalThis.matchMedia?.('(max-width:640px) and (orientation:portrait)').matches){
+   const peak=Math.max(...hours), max=peak||1;
+   const x=i=>66+i*11, y=v=>111-v/max*95;
+   const points=hours.map((v,i)=>x(i)+','+y(v)).join(' ');
+   const label=v=>v>=10000?shortAmount.format(v):n(Number(v.toFixed(2)));
+   const grid=[0,.5,1].map(f=>`<line x1="66" x2="319" y1="${y(f*max)}" y2="${y(f*max)}" stroke="currentColor" opacity=".18" stroke-dasharray="3 4"/><text x="58" y="${y(f*max)+5}" text-anchor="end">${esc(label(f*max))}</text>`).join('');
+   const ticks=[0,6,12,18,23].map(i=>`<text x="${x(i)}" y="136" text-anchor="middle">${String(i).padStart(2,'0')} h</text>`).join('');
+   const dots=hours.map((v,i)=>v>0?`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="currentColor"><title>${i} h · ${money(v,cur)}</title></circle>`:'').join('');
+   const description=peak?'Máximo de '+money(peak,cur)+' a las '+hours.indexOf(peak)+' h':'Sin ventas';
+   return `<svg role="img" class="chart hourly-mobile" aria-label="Ventas por hora. ${description}" viewBox="0 0 340 144">
+     ${grid}${ticks}<polygon points="66,111 ${points} 319,111" fill="currentColor" opacity=".12"/>
+     <polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${points}"/>${dots}
+   </svg>`;
+ }
  const max=Math.max(1,...hours), x=i=>43+i*21.5, y=v=>137-v/max*112;
  const pts=hours.map((v,i)=>x(i)+','+y(v)).join(' ');
  const grid=[0,.5,1].map(f=>'<line x1="42" x2="538" y1="'+y(f*max)+'" y2="'+y(f*max)+'" stroke="#dce5d9" stroke-dasharray="4 4"/><text x="36" y="'+(y(f*max)+4)+'" text-anchor="end">'+n(f*max)+'</text>').join('');

@@ -1,7 +1,8 @@
 // Ejecutar desde la raíz con el entorno del clúster de pruebas local ya cargado.
 // Las pruebas crean sus propios eventos. No aceptar conexiones de Preview o producción.
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
+import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
 import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -33,32 +34,44 @@ const cases=[
   'tests/verify-pos-totals.mjs','backend/verify-import-engine.mjs','backend/verify-import-models.mjs',
   'backend/verify-products-prices.mjs','backend/verify-stock-adjustment.mjs','backend/verify-cash-api.mjs',
   'tests/verify-import-files.mjs','tests/verify-import-ui.mjs','tests/verify-admin-ui.mjs',
-  'tests/verify-pos-ui.mjs','tests/verify-reports.mjs','tests/verify-demo-inventory.mjs'
+  'tests/verify-pos-ui.mjs','tests/verify-reports.mjs','tests/verify-demo-inventory.mjs','tests/verify-interface.mjs'
 ];
 const selected=process.argv.slice(2);
 for(const name of selected)assert(cases.includes(name),'Prueba desconocida: '+name);
-function execute(name,capture=false){
+function execute(name,capture=false,context=env){
   const result=spawnSync(process.execPath,['--experimental-transform-types',name],{
-    env,windowsHide:true,encoding:'utf8',stdio:['ignore',capture?'pipe':'inherit','inherit']
+    env:context,windowsHide:true,encoding:'utf8',stdio:['ignore',capture?'pipe':'inherit','inherit']
   });
   if(result.error)throw result.error;
   assert.equal(result.status,0,name);
   return result.stdout;
 }
-function verifyImport(){
-  const dir=mkdtempSync(join(tmpdir(),'tuki-import-'));
+async function verifySeeded(name){
+  const dir=mkdtempSync(join(tmpdir(),'tuki-qa-'));
   const fixture=join(dir,'evento.json');
   env.MORE_PRICE_TEST_FIXTURES='1';
   env.MORE_PRICE_QA_FIXTURE=fixture;
   const keys=['ADMIN','OP','LECTOR'].map(role=>'MORE_PRICE_'+role+'_PASSWORD');
   for(const key of keys)env[key]=randomBytes(24).toString('base64url');
-  let written=false;
+  let written=false,server;
   try{
     const seed=JSON.parse(execute('backend/seed-acceptance.mjs',true));
     writeFileSync(fixture,JSON.stringify(seed),{mode:0o600});
     written=true;
-    execute('tests/verify-import-ui.mjs');
+    if(name==='tests/verify-interface.mjs'){
+      const context={...env,PORT:'18997',MORE_PRICE_ORIGIN:'http://127.0.0.1:18997',
+        MORE_PRICE_QA_DIR:mkdtempSync(join(tmpdir(),'tuki-evidencia-'))};
+      delete context.MORE_PRICE_PREVIEW_COOKIE;
+      delete context.VERCEL_OIDC_TOKEN;
+      server=spawn(process.execPath,['--experimental-transform-types','backend/start.mjs'],{
+        env:context,windowsHide:true,stdio:['ignore','pipe','inherit']
+      });
+      await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw new Error('No se pudo iniciar el servidor local')})]);
+      console.log('Evidencia',context.MORE_PRICE_QA_DIR);
+      execute(name,false,context);
+    }else execute(name);
   }finally{
+    server?.kill();
     for(const key of [...keys,'MORE_PRICE_QA_FIXTURE','MORE_PRICE_TEST_FIXTURES'])delete env[key];
     if(written)unlinkSync(fixture);
     rmdirSync(dir);
@@ -70,7 +83,7 @@ const tests=selected.length?selected:cases;
 for(const name of tests){
   console.log('▶',name);
   try{
-    if(name==='tests/verify-import-ui.mjs')verifyImport();
+    if(['tests/verify-import-ui.mjs','tests/verify-interface.mjs'].includes(name))await verifySeeded(name);
     else execute(name);
   }catch(error){
     console.error(error.message);

@@ -24,6 +24,13 @@ body .brand:before{display:none}body .brand .monogram{display:grid;color:#fff;ba
   .live .content>.cards>.metric:first-child {grid-column:1/-1;background:var(--active)}
   .live .metric :is(.meta,.number,small) {min-width:0;white-space:normal;overflow-wrap:anywhere;color:var(--text)}
   .live .metric .number {font-size:clamp(18px,5vw,24px);line-height:1.15}
+  .live .content>.cards>.metric:first-child .number {font-size:clamp(24px,7vw,30px);font-weight:700}
+  .live .content>.cards>.metric:first-child .meta .ic {color:#087541}
+  .live .hourly-mobile {color:#087541;display:block;margin-top:10px}
+  .live .hourly-mobile text {fill:var(--text);font:500 14px system-ui,sans-serif}
+  [data-theme=dark] .live .panel-head p {color:#b8c9bf}
+  [data-theme=dark] .live .hourly-mobile,
+  [data-theme=dark] .live .content>.cards>.metric:first-child .meta .ic {color:#69e4a6}
   .live .metric small {color:var(--secondary);font-size:12px}
   .live .columns,.live .pos-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   .live .stack,.live .panel,.live .products>*,.live .search-line label {min-width:0}
@@ -76,7 +83,12 @@ dialog.order-sheet[open]{position:fixed;inset:auto 0 0;margin:0 auto;padding:0;w
 .order-sheet .qty button{min-width:38px;min-height:38px;background:#879b9022;color:inherit;border:1px solid #879b9088}
 .order-sheet .remove-line{color:#b52637;font-size:13px}
 .order-sheet .primary{width:100%;background:#00ed46;color:#062a10;min-height:48px}
-.order-sheet .ref{overflow-wrap:anywhere}
+.order-sheet .sheet-body .panel:has([data-ticket]){display:grid;gap:10px;text-align:center;padding:6px 0}
+.order-sheet .sheet-body .panel:has([data-ticket]) :is(h2,p){margin:0;color:inherit}
+.order-sheet .sheet-body .panel:has([data-ticket]) h2{font-size:19px;font-weight:650}
+.order-sheet .sheet-body .panel:has([data-ticket]) h2+p{font-size:22px;font-weight:700}
+.order-sheet .sheet-body .panel .ref{overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;opacity:.85}
+.order-sheet [data-ticket]{min-height:46px;color:inherit;background:transparent;border:1px solid #819088;border-radius:12px;justify-content:center}
 .order-sheet [role=status]:not(:empty){padding:12px 16px}
 [data-theme=dark] dialog.order-sheet[open]{background:#101611;color:#edf4ef}
 [data-theme=dark] .order-sheet .remove-line{color:#ff8492}

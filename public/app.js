@@ -59,7 +59,7 @@ sheet.addEventListener('click',e=>{
 });
 portrait.addEventListener('change',()=>{
  if(sheet.open&&!portrait.matches&&!busy)closeOrder();
- else if(s.w&&s.view==='venta'&&!sheet.open)render();
+ else if(s.w&&['venta','resumen'].includes(s.view)&&!sheet.open)render();
 });
 function quantityControls(product){
  const count=cart.get(product.id)||0;
