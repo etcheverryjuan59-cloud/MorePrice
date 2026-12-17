@@ -79,7 +79,10 @@ function validateSupplier(body: Record<string, unknown>) {
 
 function validateProduct(body: Record<string, unknown>) {
   const sku = text(body.sku, 'El código', 100, true)!.toUpperCase();
-  const rate = body.taxRate === undefined || body.taxRate === null || body.taxRate === '' ? 22 : Number(body.taxRate);
+  const raw = body.taxRate;
+  const rate = raw == null || raw === '' ? 22
+    : typeof raw === 'number' ? raw
+    : typeof raw === 'string' && /^\d+(?:\.0+)?$/.test(raw.trim()) ? Number(raw) : NaN;
   if (!TAX_RATES.includes(rate)) throw new SaleError(400, 'La tasa de IVA debe ser 22, 10 o 0');
   return {
     sku,

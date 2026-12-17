@@ -72,6 +72,10 @@ try {
   // ---- Productos (catálogo global) ----
   assert.equal((await call('POST', '/catalog/products', A, product(), randomUUID())).status, 403, 'administrador de evento no crea productos globales');
   const p1 = product({ sku: 'agua-' + prefix.slice(-6) });
+  for (const taxRate of [false, [], [22], '   ', '0x0', '1e1', {}]) {
+    const invalid = await call('POST', '/catalog/products', P, product({ ...p1, taxRate }), randomUUID());
+    assert.equal(invalid.status, 400, 'No convertir a IVA ' + JSON.stringify(taxRate));
+  }
   const k1 = randomUUID();
   const r1 = await call('POST', '/catalog/products', P, p1, k1);
   assert.equal(r1.status, 200);

@@ -246,7 +246,7 @@
     });
 
     // ==================== POS ====================
-    function renderPOSProducts(filter = '') {
+    function renderPOSProducts(filter = document.getElementById('posSearch').value) {
       const grid = document.getElementById('posProductsGrid');
       const cat = document.getElementById('posCategory')?.value || '';
       let list = products.filter(p => p.stock > 0);
@@ -332,16 +332,37 @@
       cart = [];
       renderCart();
     }
+
+    // El pedido es editable. Los comprobantes ya emitidos conservan sus importes.
+    function syncCartProducts() {
+      let changed = false;
+      cart = cart.filter(item => {
+        const product = products.find(p => p.id === item.id);
+        if (!product || product.stock <= 0) {
+          changed = true;
+          return false;
+        }
+        const qty = Math.min(item.qty, product.stock);
+        const { name, sku, price } = product;
+        if (item.qty !== qty || item.price !== price || item.sku !== sku || item.name !== name) {
+          Object.assign(item, { name, sku, price, qty });
+          changed = true;
+        }
+        return true;
+      });
+      if (changed) renderCart();
+      return changed;
+    }
     
     function finalizeSale() {
       if (cart.length === 0) { showToast('El carrito está vacío', 'error'); return; }
+      if (syncCartProducts()) return showToast('El pedido cambió. Revisalo antes de cobrar.', 'error');
       
       const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
       const iva = Math.round(subtotal * IVA * 100) / 100;
       const total = subtotal + iva;
       const method = document.getElementById('paymentMethod').value;
       
-      if (cart.some(i => i.qty > (products.find(p => p.id === i.id)?.stock || 0))) return showToast('Stock insuficiente','error');
       // Update stock
       cart.forEach(item => {
         const p = products.find(x => x.id === item.id);
@@ -438,15 +459,21 @@
       e.preventDefault();
       const id = document.getElementById('prodId').value;
       const data = {
-        sku: document.getElementById('prodSku').value,
-        name: document.getElementById('prodName').value,
+        sku: document.getElementById('prodSku').value.trim(),
+        name: document.getElementById('prodName').value.trim(),
         desc: document.getElementById('prodDesc').value,
         category: document.getElementById('prodCategory').value,
         cost: parseFloat(document.getElementById('prodCost').value) || 0,
         price: parseFloat(document.getElementById('prodPrice').value),
-        stock: parseInt(document.getElementById('prodStock').value) || 0,
+        stock: Number(document.getElementById('prodStock').value),
         image: document.getElementById('prodImage').value
       };
+      if (!data.sku || !data.name) return showToast('Ingresá el SKU y el nombre del producto', 'error');
+      if (!Number.isSafeInteger(data.stock) || data.stock < 0) return showToast('Stock inválido', 'error');
+      const existing = inventoryBySku(data.sku);
+      if (existing && existing.id !== Number(id)) {
+        return showToast('Ya existe un producto con este SKU', 'error');
+      }
       
       if (id) {
         const idx = products.findIndex(x => x.id === parseInt(id));
@@ -457,7 +484,7 @@
       closeModal('modalProduct');
       renderInventory();
       renderPOSProducts();
-      showToast('Producto guardado', 'success');
+      showToast(syncCartProducts() ? 'Producto guardado · Revisá el pedido actualizado' : 'Producto guardado');
       return false;
     }
     
@@ -466,7 +493,7 @@
       products = products.filter(p => p.id !== id);
       renderInventory();
       renderPOSProducts();
-      showToast('Producto eliminado', 'success');
+      showToast(syncCartProducts() ? 'Producto eliminado del inventario y del pedido' : 'Producto eliminado');
     }
 
     // ==================== USERS ====================
@@ -633,7 +660,6 @@
       } else {
         proveedores.push({ id: nextIds.prov++, ...data });
       }
-      tempCatalog = [];
       closeModal('modalProveedor');
       renderProveedores();
       populateCompraProveedores();
@@ -641,12 +667,16 @@
       return false;
     }
     
+    function inventoryBySku(sku) {
+      return products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
+    }
+
     function importToInventory(provId) {
       const p = proveedores.find(x => x.id === provId);
       if (!p || !p.catalog?.length) { showToast('Sin catálogo para importar', 'error'); return; }
       
       p.catalog.forEach(item => {
-        if (!products.find(x => x.sku === item.sku)) {
+        if (!inventoryBySku(item.sku)) {
           products.push({
             id: nextIds.product++,
             sku: item.sku,
@@ -718,41 +748,60 @@
       `).join('') || '<p class="text-center text-slate-500 py-8">No hay compras</p>';
     }
     
+    function syncPurchasePayment() {
+      const sponsor = document.getElementById('compraTipo').value === 'sponsor';
+      const payment = document.getElementById('compraPago');
+      payment.disabled = sponsor;
+      payment.querySelector('[value="sin_pago"]').disabled = !sponsor;
+      if (sponsor && payment.value !== 'sin_pago') {
+        payment.dataset.previousMethod = payment.value;
+        payment.value = 'sin_pago';
+      } else if (!sponsor && payment.value === 'sin_pago') {
+        payment.value = payment.dataset.previousMethod || 'efectivo';
+      }
+    }
+    document.getElementById('compraTipo').addEventListener('change', syncPurchasePayment);
+
     function openCompraModal() {
       populateCompraProveedores();
       document.getElementById('compraForm').reset();
+      syncPurchasePayment();
       document.getElementById('compraProducts').innerHTML = '<p class="text-slate-500 text-sm">Seleccioná un proveedor primero</p>';
       document.getElementById('modalCompra').classList.remove('hidden');
     }
     
     function saveCompra(e) {
       e.preventDefault();
+      if (document.getElementById('modalCompra').classList.contains('hidden')) return false;
       const provId = parseInt(document.getElementById('compraProv').value);
       const prov = proveedores.find(x => x.id === provId);
       if (!prov) { showToast('Seleccioná un proveedor', 'error'); return false; }
       
-      const checked = document.querySelectorAll('.compra-item:checked');
-      if (Array.from(checked).some(cb => !Number.isSafeInteger(Number(cb.parentElement.querySelector('.compra-qty').value)) || Number(cb.parentElement.querySelector('.compra-qty').value) < 1)) { showToast('Cantidad inválida','error'); return false; }
-      if (checked.length === 0) { showToast('Seleccioná al menos un producto', 'error'); return false; }
-      
-      let total = 0;
-      const items = [];
-      checked.forEach(cb => {
-        const qty = parseInt(cb.parentElement.querySelector('.compra-qty').value) || 1;
-        const price = parseFloat(cb.dataset.price);
-        total += price * qty;
-        items.push({ sku: cb.dataset.sku, name: cb.dataset.name, price, qty });
-        
-        // Agregar / actualizar inventario
-        let existing = products.find(p => p.sku === cb.dataset.sku);
+      const checked = document.querySelectorAll('#compraProducts .compra-item:checked');
+      if (!checked.length) return showToast('Seleccioná al menos un producto', 'error');
+
+      // Validar toda la compra antes de modificar el primer producto.
+      const items = Array.from(checked, cb => ({
+        sku: cb.dataset.sku,
+        name: cb.dataset.name,
+        price: Number(cb.dataset.price),
+        qty: Number(cb.parentElement.querySelector('.compra-qty').value),
+        existing: inventoryBySku(cb.dataset.sku)
+      }));
+      const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+      if (!Number.isSafeInteger(Math.round(total * 100)) || items.some(({ qty, existing }) =>
+        !Number.isSafeInteger(qty) || qty < 1 || !Number.isSafeInteger((existing?.stock || 0) + qty)
+      )) return showToast('Cantidad inválida', 'error');
+
+      items.forEach(({ sku, name, price, qty, existing }) => {
         if (existing) {
           existing.stock += qty;
           existing.cost = price;
         } else {
           products.push({
             id: nextIds.product++,
-            sku: cb.dataset.sku,
-            name: cb.dataset.name,
+            sku,
+            name,
             desc: `Comprado a ${prov.name}`,
             category: 'bebidas',
             cost: price,
@@ -764,7 +813,7 @@
       });
       
       const tipo = document.getElementById('compraTipo').value;
-      const pago = document.getElementById('compraPago').value;
+      const pago = tipo === 'sponsor' ? 'sin_pago' : document.getElementById('compraPago').value;
       
       compras.unshift({
         id: 'C-' + String(nextIds.compra++).padStart(3, '0'),
@@ -772,15 +821,16 @@
         proveedor: prov.name,
         tipo,
         pago,
-        total: tipo === 'sponsor' ? 0 : Math.round(total),
+        total: tipo === 'sponsor' ? 0 : Math.round(total * 100) / 100,
         items: items.length
       });
       
       closeModal('modalCompra');
       renderCompras();
+      renderCajaMovements();
       renderInventory();
       renderPOSProducts();
-      showToast('Compra registrada · Productos actualizado', 'success');
+      showToast('Compra registrada · Inventario actualizado', 'success');
       return false;
     }
 
@@ -859,11 +909,13 @@
       
       document.getElementById('companyNameDisplay').textContent = companyConfig.name;
       document.documentElement.style.setProperty('--primary', document.getElementById('cfgPrimary').value);
+      document.documentElement.style.setProperty('--accent', document.getElementById('cfgAccent').value);
       showToast('Configuración guardada', 'success');
     }
 
     // ==================== UTILS ====================
     function closeModal(id) {
+      if (id === 'modalProveedor') tempCatalog = [];
       document.getElementById(id).classList.add('hidden');
     }
     
@@ -879,7 +931,7 @@
     // Close modals on backdrop click
     document.querySelectorAll('.modal-backdrop').forEach(m => {
       m.addEventListener('click', (e) => {
-        if (e.target === m) m.classList.add('hidden');
+        if (e.target === m) closeModal(m.id);
       });
     });
     
@@ -890,4 +942,3 @@
     document.getElementById('cfgAccent')?.addEventListener('input', (e) => {
       document.getElementById('previewAccent').style.background = e.target.value;
     });
-  

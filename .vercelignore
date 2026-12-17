@@ -1,4 +1,10 @@
 .git/
+.env*
+**/.env*
+*.dpapi
+*.dump
+*.log
+*.cmd
 node_modules/
 backend/node_modules/
 tests/

@@ -10,6 +10,12 @@ body .brand:before{display:none}body .brand .monogram{display:grid;color:#fff;ba
 @media(max-width:650px){.live .operator{display:none}.live .topbar{gap:6px}.live .crumb{min-width:0}.live .crumb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.live .content{padding:14px}.live .actions{flex-shrink:0}}
 
 @media (max-width: 640px) and (orientation: portrait) {
+  .live .topbar .actions {width:auto}
+  .live .mobile-menu {color:var(--text);flex:0 0 44px;min-height:44px;justify-content:center}
+  .live .mobile-menu .ic {width:22px;height:22px}
+  .live .topbar .crumb>a,.live .topbar .crumb>.ic {display:none}
+  .layout.live.open .rail {background:var(--surface);overflow-y:auto;overscroll-behavior:contain}
+  .layout.live.open .rail nav a:hover {background:var(--active)}
   .live .content {padding:12px 12px 80px}
   .live .live-banner {height:64px;padding-inline:16px}
   .live .live-tools {flex-wrap:wrap;justify-content:space-between;gap:8px}
@@ -64,6 +70,7 @@ dialog.order-sheet[open]{position:fixed;inset:auto 0 0;margin:0 auto;padding:0;w
 .order-sheet .sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}
 .order-sheet .sheet-body .panel{position:static;display:block;max-height:none;height:auto;background:transparent;color:inherit;border:0;padding:0;box-shadow:none}
 .order-sheet .cart h2,.order-sheet .pay-brands{display:none}
+.order-sheet .cart small{color:inherit}
 .order-sheet .cart .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:transparent;color:inherit;overflow-wrap:anywhere;padding:10px 0}
 .order-sheet .qty{margin-left:auto}
 .order-sheet .qty button{min-width:38px;min-height:38px;background:#879b9022;color:inherit;border:1px solid #879b9088}

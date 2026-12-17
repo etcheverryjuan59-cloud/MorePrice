@@ -36,6 +36,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes del panel conectado, importación, IVA, menú y consistencia de la demo | Verificado local, 12 pruebas en serie |
 | 2026-11-27 | Codex | `main` | Consolidación en GitHub, directriz de continuidad, versiones `v0.1.x` | Verificado local (según PROJECT_STATE.md) |
 | 2026-11-28 | Claude | `claude/coordinacion-codex` | Protocolo de coordinación, HANDOFF.md y CLAUDE.md. Solo documentación | Revisado estáticamente |
 
@@ -46,6 +47,7 @@ incompatibles.
 
 | Rama | Agente | Archivos en edición | Estado |
 |---|---|---|---|
+| `codex/tuki-prelanzamiento` | Codex | `backend/catalog*-http.ts`, `backend/verify-*.mjs`, `public/tuki/`, `public/{app.js,views.js,ui.css,import.js}`, `tests/verify-*.mjs`, `.vercelignore`, `docs/HANDOFF.md` | 17/12. Revisión sobre 5280f2d verificada localmente. Pendiente de revisión del titular antes de integrar. |
 | `claude/coordinacion-codex` | Claude | `docs/HANDOFF.md`, `AGENTS.md`, `CLAUDE.md` | Pull request abierto |
 
 ## Cómo iniciar el proyecto
@@ -361,3 +363,22 @@ Verificado en Preview con emulación táctil a 320, 390 y 430 px. Cada tarjeta p
 Verificado localmente en evento aislado de PostgreSQL 18. XLS y PDF con texto extraídos, XLSX validado y confirmado, recuperación tras perder respuesta en 390 px. Stock de 10 a 12,5 en un único movimiento. Sin sesión 401 y rol de lectura 403. Se separó la carga de bibliotecas del límite de lectura tras dos tiempos agotados. Pruebas de formato, fórmulas, OCR, tamaño y totales aprobadas.
 Demo local: navegación por nueve secciones, catálogo simulado sin duplicar SKU y stock inicial cero, compra de cuatro unidades, reportes XLSX de compras y proveedores y exportaciones individuales y generales XLSX, PDF y RTF sin variación de stock.
 Preview more-price-muz41icjh-armhel-ferreteria.vercel.app: navegación de operador por seis vistas, detalle de producto, descarga de ticket desde Ventas y comparación de existencias, saldos y número de operaciones. Ticket de 80 × 124 mm en ambos flujos, solo se presenta desglose de IVA si está registrado. Pendientes de verificación exhaustiva los formularios de administración y la impresión en papel.
+
+## 17 de diciembre · Tuki en prelanzamiento
+
+**Verificado local** en PostgreSQL 18 aislado y Edge. El comando `node tests/verify-tuki.mjs` aprobó las 12 pruebas. Se ejecuta desde la raíz del repositorio con el entorno de QA local cargado, base `more_price_test`, host de bucle local y puerto 55439. Crea eventos ficticios independientes. Para repetir un subconjunto se pasan las rutas de prueba como argumentos. Ejecutar en serie evita que varias instancias del navegador compitan por memoria. También pasaron la comprobación de tipos, las consultas por evento y pruebas de autenticación y permisos.
+
+- **Panel conectado.** Productos, Ventas, Caja y Movimientos exportan XLSX a partir de los datos visibles del evento y los filtros de la tabla. Ventas incluye hojas de artículos y cobros. El catálogo ahora devuelve el código de producto para buscar y exportar. Una venta de UYU 100 descontó una unidad de 10. Descargar cuatro Excel y dos tickets PDF conservó el inventario, el historial y el saldo de UYU 100.
+- **Importación de stock.** Cambiar archivo, hoja o mapeo invalida la previsualización anterior. Se ignoran respuestas desactualizadas y se conserva la operación en curso al reabrir el diálogo. Los ingresos se confirman por fila. Se recuperó una respuesta perdida sin repetir el ingreso de 2,5 unidades. La cantidad final fue 12,5 con un movimiento. Se probaron XLS, XLSX y PDF de texto. Los PDF escaneados requieren OCR. El reporte de existencias es para consulta, importar cantidades suma unidades.
+- **Administración y POS.** Alta, asignación de lectura, bloqueo de escritura 403, tema por cuenta y reposición sin alterar caja. IVA de 0, 10 y 22, rechazo de tipos incorrectos, cambio de precio con respuesta 409 y posterior cobro único de UYU 404. Dos cobros que compiten por existencias insuficientes producen un éxito y un rechazo. Se revisaron menú, cantidades, posición, giro y contraste entre 320 y 1672 px. El formulario de acceso se conserva al finalizar la consulta inicial de sesión.
+- **Demo en memoria.** Se corrigieron el precio y la cantidad del pedido al editar stock, la cancelación de catálogo, el egreso de compras en efectivo y los avisos de stock. Los patrocinios se registran sin pago. Los comprobantes emitidos conservan sus importes. Los proveedores y las compras de la demo continúan simulados.
+
+En la demo se abrieron las nueve secciones. Se verificaron los Excel de proveedores y compras, un ingreso de cuatro unidades y las exportaciones individuales y generales XLSX, PDF y RTF. El ticket de ejemplo mostró UYU 2.500 más UYU 550 de IVA y un total de UYU 3.050.
+
+### Propuestas pendientes por orden de prioridad
+
+1. Conservar en el servidor el avance de cada lote de importación para recuperarlo desde otro equipo y advertir sobre archivos repetidos sin impedir reposiciones legítimas.
+2. Conectar órdenes de compra y recepción de proveedores al evento, con movimientos de stock y egresos conciliables. Separar la recepción del pago y documentar las devoluciones.
+3. Probar el ticket de 80 mm en impresora física y el flujo de caja en un teléfono con red intermitente. Los tickets actuales son demostrativos y carecen de valor fiscal.
+
+Sin migraciones de esquema ni cambios en producción. El acceso de prueba es exclusivo de Preview. Mantener los enlaces privados fuera del repositorio.

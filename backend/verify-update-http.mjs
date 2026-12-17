@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createLocalPool } from './local-pool.mjs';
 import { createApplicationServer, setUserPassword } from './auth-http.ts';
 
@@ -43,9 +44,10 @@ try {
  const url='http://127.0.0.1:'+server.address().port;
  const get=(path,cookie)=>fetch(url+path,{headers:cookie?{cookie}:{}});
  const post=(path,body,headers={})=>fetch(url+path,{method:'POST',headers:{origin,'content-type':'application/json',...headers},body:JSON.stringify(body)});
- const app=await get('/app?evento='+event);
- assert.equal(app.status,200);
- assert.match(await app.text(),/MORE PRICE/);
+ // This server handles the API only. The UI test requests /app from backend/start.mjs.
+ const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+ assert.equal(config.rewrites.find(r=>r.source==='/app')?.destination,'/index.html');
+ assert.match(await readFile(new URL('../public/index.html',import.meta.url),'utf8'),/<title>Tuki\b/);
  const catalog='/events/'+event+'/catalog';
  assert.equal((await get(catalog)).status,401);
  const login=await post('/auth/login',{email,password});

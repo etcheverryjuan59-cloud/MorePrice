@@ -24,6 +24,7 @@ try{
  if(server)await once(server.stdout,'data');
  browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
  const context=await browser.newContext({viewport:{width:390,height:844}});
+ context.setDefaultNavigationTimeout(90000);
  const authHeaders=request=>({...request.headers(),...(remote?{'x-vercel-trusted-oidc-idp-token':process.env.VERCEL_OIDC_TOKEN}:{})});
  if(remote)await context.route(origin+'/**',route=>route.continue({headers:authHeaders(route.request())}));
  const page=await context.newPage();
@@ -55,6 +56,22 @@ try{
  await page.locator('#import-map [name=quantity]').selectOption('1');
  await page.locator('#import-map button').click();
  await page.locator('#import-confirm:enabled').waitFor();
+ // A preview belongs to exactly one document, sheet and column mapping.
+ await page.locator('#import-map [name=quantity]').selectOption('');
+ assert.equal(await page.locator('#import-confirm').count(),0);
+ await page.locator('#import-map [name=quantity]').selectOption('1');
+ await page.locator('#import-map button').click();
+ await page.locator('#import-confirm:enabled').waitFor();
+ await page.locator('#import-file').setInputFiles({name:'grande.xlsx',mimeType:'application/octet-stream',buffer:Buffer.alloc(2*1024*1024+1)});
+ await page.getByText('Máximo 2 MB').waitFor();
+ assert.equal(await page.locator('#import-confirm,#import-map').count(),0);
+ await page.locator('#import-file').setInputFiles({name:'stock.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})});
+ await page.locator('#import-map [name=sku]').selectOption('0');
+ await page.locator('#import-map [name=quantity]').selectOption('1');
+ await page.locator('#import-map button').click();
+ await page.locator('#import-confirm:enabled').waitFor();
+ const initial=await pool.query('SELECT quantity FROM more_price.inventory_states WHERE event_id=$1 AND product_id=$2',[fixture.eventId,product]);
+ assert.equal(initial.rows[0].quantity,'10.000');
  let receipt;
  await page.route('**/inventory/receipts',async route=>{
   if(receipt)return route.fallback();

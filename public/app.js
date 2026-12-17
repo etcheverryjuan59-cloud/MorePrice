@@ -1,6 +1,7 @@
 import {buildFigure} from './tuki/model.js';
 import {posTotals} from './pos-totals.js';
 import {openImport} from './import.js';
+import {downloadReport} from './tuki/reports.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
@@ -123,6 +124,8 @@ function render(){
  }
 }
 function renderLogin(){
+ // La consulta inicial de sesión puede terminar cuando ya se está escribiendo.
+ if(root.querySelector('#login'))return;
  root.innerHTML=view.login();
  buildFigure(root.querySelector('.model'));
  if(url.searchParams.get('prueba')==='1'){
@@ -176,6 +179,12 @@ document.addEventListener('click',async e=>{
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
    }
    if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
+   if(b.hasAttribute('data-export')){
+     b.disabled=true;b.textContent='Preparando Excel…';
+     try{await downloadReport(s);}
+     finally{b.disabled=false;b.textContent='Exportar Excel';}
+     return;
+   }
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
  if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
  if(b.dataset.mode){modes[b.dataset.mode]=b.textContent;render();}

@@ -100,7 +100,7 @@
     .typewriter {
       overflow: hidden;
       white-space: nowrap;
-      border-right: 2px solid #00aa52;
+      border-right: 2px solid var(--accent);
       animation: blink 0.7s step-end infinite;
     }
     
@@ -608,17 +608,17 @@
 <div class="grid grid-cols-2 gap-3">
 <div>
 <label class="block text-sm text-slate-400 mb-1">Precio Compra</label>
-<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodCost" step="0.01" type="number"/>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodCost" min="0" step="0.01" type="number"/>
 </div>
 <div>
 <label class="block text-sm text-slate-400 mb-1">Precio Venta *</label>
-<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodPrice" required="" step="0.01" type="number"/>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodPrice" required="" min="0.01" step="0.01" type="number"/>
 </div>
 </div>
 <div class="grid grid-cols-2 gap-3">
 <div>
 <label class="block text-sm text-slate-400 mb-1">Stock</label>
-<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodStock" type="number" value="0"/>
+<input class="w-full bg-slate-800 border border-slate-600 rounded-xl py-2.5 px-3 text-sm" id="prodStock" min="0" step="1" type="number" value="0"/>
 </div>
 <div>
 <label class="block text-sm text-slate-400 mb-1">Imagen (URL)</label>
