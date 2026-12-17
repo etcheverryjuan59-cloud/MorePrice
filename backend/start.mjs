@@ -9,6 +9,9 @@ const pool = applicationPool();
 const api = createApplicationHandler({pool,origin,allowLoopbackHttp:true,onError:console.error});
 const types = {html:'text/html',css:'text/css',js:'text/javascript',json:'application/json',webp:'image/webp',jpg:'image/jpeg',png:'image/png',woff2:'font/woff2'};
 const assets = new Set(['login-design.css','pool/font/noto-latin.woff2','import.js','pos-totals.js','pool.css','pool.js','index.html','ui.css','app.js','views.js','icons.js','stock-alerts.js','firebase-client.json','bar-productos.webp']);
+types.xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+assets.add('tuki/assets/Catalogo-Bebidas.xlsx');
+assets.add('tuki/assets/Reposicion-Bebidas.xlsx');
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,origin).pathname;
   if (req.method === 'GET' && path === '/ready') {

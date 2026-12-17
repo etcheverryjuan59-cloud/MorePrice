@@ -10,6 +10,7 @@ export interface DatabasePool {
 }
 
 export interface CashSale {
+  testCustomer?: string;
   eventId: string;
   idempotencyKey: string;
   items: { productId: string; quantity: string }[];
@@ -51,6 +52,10 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
   const actor = uuid(actorId);
   const account = uuid(request.accountId);
   const key = request.idempotencyKey;
+  const testCustomer = request.testCustomer;
+  if (testCustomer !== undefined && (typeof testCustomer !== 'string' || !/^TB-CLI-[0-9]{3}$/.test(testCustomer))) {
+    throw new SaleError(400, 'Cliente de prueba inválido');
+  }
   const currency = request.currency;
   const amount = units(request.amount, 4);
   if (typeof key !== 'string' || !key.trim() || key.includes('\0') || [...key].length > 150 ||
@@ -73,6 +78,7 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
   const fingerprint = createHash('sha256').update(JSON.stringify([
     'cash-sale-v1', event, actor, account, currency, decimal(amount, 4),
     items.map(({ id, quantity }) => [id, decimal(quantity, 3)]),
+    ...(testCustomer ? [testCustomer] : []),
   ])).digest();
 
   const client = await pool.connect();
@@ -88,11 +94,20 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
         AND eu.role IN ('ADMIN', 'OPERATOR') AND u.status = 'ACTIVE'
       FOR SHARE OF eu, u, e`, [event, actor]);
     if (!permission.rows.length) throw new SaleError(403, 'Usuario sin permiso de venta');
+    // Los contactos del catálogo de simulación se identifican solo dentro de su evento.
+    if (testCustomer) {
+      const allowed = await query(`
+        SELECT c.id FROM more_price.customers c
+        JOIN more_price.events e ON c.notes='Tuki bebidas ' || e.id::text
+        WHERE e.id=$1 AND e.code='TUKI-BEBIDAS-V1' AND c.document_type='OTRO'
+          AND c.document=$2 AND c.status='ACTIVE' FOR SHARE OF c`, [event,testCustomer]);
+      if (!allowed.rows.length) throw new SaleError(409,'El cliente de prueba no pertenece a este evento');
+    }
 
     const reserved = await query(`
-      INSERT INTO more_price.operations (event_id, user_id, type, idempotency_key, request_fingerprint, reason)
-      VALUES ($1, $2, 'SALE', $3, $4, 'Venta en efectivo')
-      ON CONFLICT (event_id, idempotency_key) DO NOTHING RETURNING id`, [event, actor, key, fingerprint]);
+      INSERT INTO more_price.operations (event_id, user_id, type, idempotency_key, request_fingerprint, reason, notes)
+      VALUES ($1, $2, 'SALE', $3, $4, 'Venta en efectivo', $5)
+      ON CONFLICT (event_id, idempotency_key) DO NOTHING RETURNING id`, [event, actor, key, fingerprint, testCustomer ?? null]);
     if (!reserved.rows.length) {
       const { rows } = await query(`
         SELECT o.id AS operation_id, s.id AS sale_id, p.id AS payment_id,

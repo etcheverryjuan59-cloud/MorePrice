@@ -11,4 +11,7 @@ for(const type of ['click','submit','change','input']){
   if(match[1]==='showSection')$('searchResults').classList.add('hidden');
  });
 }
-if(location.hash==='#entrar'){history.replaceState(null,'',location.pathname);$('loginForm').requestSubmit()}
+if(location.hash==='#entrar'){
+  history.replaceState(null,'',location.pathname+(document.body.classList.contains('drink-demo')?'?bebidas=1':''));
+  $('loginForm').requestSubmit();
+}

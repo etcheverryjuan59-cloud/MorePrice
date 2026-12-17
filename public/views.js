@@ -11,8 +11,8 @@ const time = x => new Date(x).toLocaleTimeString('es-UY',{hour:'2-digit',minute:
 const day = x => new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x));
 export const roles = {ADMIN:'Administración',OPERATOR:'Operador',VIEWER:'Solo lectura'};
 const states = {ACTIVE:'En curso',DRAFT:'Borrador',CLOSED:'Cerrado',CANCELLED:'Cancelado'};
-const labels = {resumen:'Dashboard',venta:'Punto de venta',inventario:'Productos',caja:'Caja',ventas:'Ventas',movimientos:'Movimientos',usuarios:'Usuarios'};
-const icons = {resumen:'dashboard',venta:'pos',inventario:'box',caja:'wallet',ventas:'receipt',movimientos:'list',usuarios:'team'};
+const labels = {resumen:'Dashboard',venta:'Punto de venta',inventario:'Productos',caja:'Caja',ventas:'Ventas',movimientos:'Movimientos',usuarios:'Usuarios',proveedores:'Proveedores',clientes:'Clientes'};
+const icons = {resumen:'dashboard',venta:'pos',inventario:'box',caja:'wallet',ventas:'receipt',movimientos:'list',usuarios:'team',proveedores:'bag',clientes:'user'};
 const kinds = {SALE:'Venta en efectivo',OPENING_STOCK:'Carga inicial',STOCK_RECEIPT:'Reposición'};
 const methods = {CASH:'Efectivo',DEBIT:'Débito',CREDIT:'Crédito',QR:'QR',TRANSFER:'Transferencia',OTHER:'Otro'};
 const empty = msg=>'<p class="empty">'+msg+'</p>';
@@ -33,11 +33,11 @@ export function picker(events){
 }
 export function shell(s,body){
  const {event,identity}=s.w;
- const available=Object.keys(labels).filter(v=>(v!=='usuarios'||(identity.platformAdmin&&event.role==='ADMIN'))&&(v!=='venta'||event.role!=='VIEWER'));
+ const available=Object.keys(labels).filter(v=>(s.w.drinks||!['clientes','proveedores'].includes(v))&&(v!=='usuarios'||(identity.platformAdmin&&event.role==='ADMIN'))&&(v!=='venta'||event.role!=='VIEWER'));
  const links=available.map(v=>nav(s,v,icon(icons[v])+labels[v],s.view===v?'active':'')).join('');
  const pos=s.view!=='venta'&&event.role!=='VIEWER'?nav(s,'venta',icon('pos')+'Abrir punto de venta','primary'):'';
  const period=['resumen','movimientos','ventas','caja'].includes(s.view)?'<select id="period" aria-label="Período"><option value="evento">Todo el evento</option><option value="hoy" '+(s.period==='hoy'?'selected':'')+'>Hoy</option></select>':'';
- return `<div class="layout live"><aside class="rail">${brand}<a class="event-switch" href="/app">${icon('calendar')}Mis eventos</a><nav aria-label="Módulos">${links}</nav><footer><svg aria-hidden="true" width="64" height="38" viewBox="0 0 78 43"><path fill="#078846" d="m2 37 9-12 13-3-9 13zM26 32l13-19 13-3-13 19z"/><path fill="currentColor" d="m50 26 16-23 12-3-16 23z"/></svg></footer></aside>
+ return `<div class="layout live${s.w.drinks?' drinks-test':''}"><aside class="rail">${brand}<a class="event-switch" href="/app">${icon('calendar')}Mis eventos</a><nav aria-label="Módulos">${links}</nav><footer><svg aria-hidden="true" width="64" height="38" viewBox="0 0 78 43"><path fill="#078846" d="m2 37 9-12 13-3-9 13zM26 32l13-19 13-3-13 19z"/><path fill="currentColor" d="m50 26 16-23 12-3-16 23z"/></svg></footer></aside>
  <section class="stage"><header class="topbar"><div class="crumb"><button class="mobile-menu" aria-label="Abrir navegación">${icon('menu')}</button><a href="/app">Panel de control</a>${icon('chevron')}<b>${esc(event.name)}</b></div><div class="actions"><span class="operator">${esc(identity.name)}</span><button data-theme class="btn" aria-label="Cambiar apariencia">☀ / ☾</button><button class="btn" data-logout aria-label="Cerrar sesión">${icon('exit')}</button></div></header>
  <div class="live-banner"><h1>${esc(labels[s.view]||'Dashboard')}</h1></div><main class="content"><div class="live-tools">${period}${pos}</div>${s.stale?'<p class="warning" role="alert">Conexión interrumpida. <button class="linkbtn" data-reload>Reintentar</button></p>':''}${body}</main></section></div>`;
 }

@@ -34,9 +34,12 @@ const cases=[
   'tests/verify-pos-totals.mjs','backend/verify-import-engine.mjs','backend/verify-import-models.mjs',
   'backend/verify-products-prices.mjs','backend/verify-stock-adjustment.mjs','backend/verify-cash-api.mjs',
   'tests/verify-import-files.mjs','tests/verify-import-ui.mjs','tests/verify-admin-ui.mjs',
-  'tests/verify-pos-ui.mjs','tests/verify-reports.mjs','tests/verify-demo-inventory.mjs','tests/verify-interface.mjs'
+  'tests/verify-pos-ui.mjs','tests/verify-reports.mjs','tests/verify-demo-inventory.mjs','tests/verify-interface.mjs',
+  'tests/verify-ticket.mjs','tests/verify-drink-shop.mjs','tests/verify-demo-drinks.mjs'
 ];
 const selected=process.argv.slice(2);
+delete env.TUKI_BEVERAGE_PREVIEW;
+delete env.TUKI_BEVERAGE_ACCESS;
 for(const name of selected)assert(cases.includes(name),'Prueba desconocida: '+name);
 function execute(name,capture=false,context=env){
   const result=spawnSync(process.execPath,['--experimental-transform-types',name],{

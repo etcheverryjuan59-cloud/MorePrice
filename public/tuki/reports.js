@@ -41,8 +41,8 @@ export function buildReport(s, XLSX){
   const common=['Fecha y hora (Uruguay)','Evento','Operación'];
   const base=o=>[timestamp(o),event.name,o.id];
   if(s.view==='ventas'){
-    add('Ventas',[...common,'Ticket','Responsable','Moneda','Total'],
-      ops.map(o=>[...base(o),o.saleId,o.operator,o.currency,decimal(o.total)]));
+    add('Ventas',[...common,'Ticket','Responsable','Moneda','Total','Cliente'],
+      ops.map(o=>[...base(o),o.saleId,o.operator,o.currency,decimal(o.total),o.customer||'']));
     add('Artículos',[...common,'Ticket','Producto','Cantidad','Moneda','Precio unitario','Importe','ID de producto'],
       ops.flatMap(o=>o.items.map(i=>[...base(o),o.saleId,i.name,decimal(i.quantity),o.currency,decimal(i.price),decimal(i.amount),i.id])));
     add('Cobros',[...common,'Ticket','Medio de pago','Moneda','Importe','ID de pago'],

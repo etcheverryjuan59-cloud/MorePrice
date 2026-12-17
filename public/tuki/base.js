@@ -298,6 +298,17 @@
       renderCart();
     }
     
+    function cartAmounts(items) {
+      const sum = items.reduce((s, i) => s + i.price * i.qty, 0);
+      if (companyConfig.ivaIncluido) {
+        const cents = Math.round(sum * 100);
+        const net = Math.round(cents / (1 + IVA));
+        return { subtotal: net / 100, iva: (cents - net) / 100, total: cents / 100 };
+      }
+      const iva = Math.round(sum * IVA * 100) / 100;
+      return { subtotal: sum, iva, total: sum + iva };
+    }
+
     function renderCart() {
       const container = document.getElementById('cartItems');
       if (cart.length === 0) {
@@ -306,8 +317,8 @@
         container.innerHTML = cart.map(item => `
           <div class="flex items-center gap-2 bg-slate-800/50 rounded-lg p-2">
             <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium truncate">${item.name}</p>
-              <p class="text-xs text-slate-400">$${item.sku}</p>
+              <p class="text-sm font-medium truncate">${escapeText(item.name)}</p>
+              <p class="text-xs text-slate-400">${escapeText(item.sku)}</p>
             </div>
             <div class="flex items-center gap-1">
               <button data-click="changeQty(${item.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm">−</button>
@@ -319,9 +330,7 @@
         `).join('');
       }
       
-      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const iva = Math.round(subtotal * IVA * 100) / 100;
-      const total = subtotal + iva;
+      const { subtotal, iva, total } = cartAmounts(cart);
       
       document.getElementById('cartSubtotal').textContent = '$' + subtotal.toLocaleString('es-UY', {minimumFractionDigits: 2});
       document.getElementById('cartIVA').textContent = '$' + iva.toLocaleString('es-UY', {minimumFractionDigits: 2});
@@ -358,9 +367,7 @@
       if (cart.length === 0) { showToast('El carrito está vacío', 'error'); return; }
       if (syncCartProducts()) return showToast('El pedido cambió. Revisalo antes de cobrar.', 'error');
       
-      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const iva = Math.round(subtotal * IVA * 100) / 100;
-      const total = subtotal + iva;
+      const { subtotal, iva, total } = cartAmounts(cart);
       const method = document.getElementById('paymentMethod').value;
       
       // Update stock
@@ -378,6 +385,11 @@
         subtotal,
         iva, rate: IVA
       };
+      const selected = document.getElementById('demoCustomer')?.selectedOptions[0];
+      if (selected?.value) {
+        venta.customerId = selected.value;
+        venta.customer = selected.textContent;
+      }
       ventas.unshift(venta);
       initSalesChart();
       
@@ -404,19 +416,19 @@
       grid.innerHTML = list.map(p => `
         <div class="glass rounded-2xl p-4 flex gap-4">
           <div class="w-20 h-20 rounded-xl bg-slate-700/50 flex items-center justify-center flex-shrink-0">
-            ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover rounded-xl" />` : `<i class="fas fa-box text-2xl text-slate-500"></i>`}
+            ${p.image || p.thumb ? `<img src="${escapeText(p.image || p.thumb)}" loading="lazy" class="w-full h-full object-cover rounded-xl" />` : `<i class="fas fa-box text-2xl text-slate-500"></i>`}
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-start justify-between">
               <div>
-                <p class="font-medium truncate">${p.name}</p>
-                <p class="text-xs text-slate-400">${p.sku} · ${p.category}</p>
+                <p class="font-medium truncate">${escapeText(p.name)}</p>
+                <p class="text-xs text-slate-400">${escapeText(p.sku)} · ${escapeText(p.category)}</p>
               </div>
               <span class="badge ${p.stock === 0 ? 'bg-red-500/20 text-red-400' : p.stock < 10 ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'}">
                 ${p.stock === 0 ? 'Sin stock' : p.stock < 10 ? 'Bajo' : 'OK'}
               </span>
             </div>
-            <p class="text-xs text-slate-500 mt-1 line-clamp-1">${p.desc || ''}</p>
+            <p class="text-xs text-slate-500 mt-1 line-clamp-1">${escapeText(p.desc)}</p>
             <div class="flex items-center justify-between mt-2">
               <div class="text-sm">
                 <span class="text-slate-400">Costo:</span> $${p.cost} · 
@@ -682,9 +694,11 @@
             sku: item.sku,
             name: item.name,
             desc: `Importado de ${p.name}`,
-            category: 'bebidas',
+            category: item.category || 'bebidas',
             cost: item.price,
-            price: Math.round(item.price * 1.8),
+            price: item.salePrice ?? Math.round(item.price * 1.8),
+            thumb: item.thumb,
+            hero: item.hero,
             stock: 0,
             image: ''
           });
@@ -700,7 +714,7 @@
       const sel = document.getElementById('compraProv');
       if (!sel) return;
       sel.innerHTML = '<option value="">Seleccionar proveedor...</option>' +
-        proveedores.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        proveedores.map(p => `<option value="${p.id}">${escapeText(p.name)}</option>`).join('');
     }
     
     function loadProvProducts() {
@@ -715,10 +729,11 @@
       
       container.innerHTML = p.catalog.map((item, i) => `
         <label class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-700/40 cursor-pointer">
-          <input type="checkbox" class="compra-item" data-sku="${item.sku}" data-name="${item.name}" data-price="${item.price}" />
+          <input type="checkbox" class="compra-item" data-sku="${escapeText(item.sku)}" data-name="${escapeText(item.name)}" data-price="${item.price}" />
+          ${item.thumb ? `<img width="44" height="44" loading="lazy" alt="" src="${escapeText(item.thumb)}">` : ''}
           <div class="flex-1">
-            <p class="text-sm">${item.name}</p>
-            <p class="text-xs text-slate-400">${item.sku}</p>
+            <p class="text-sm">${escapeText(item.name)}</p>
+            <p class="text-xs text-slate-400">${escapeText(item.sku)}</p>
           </div>
           <span class="text-sm text-cyan-400">$${item.price}</span>
           <input type="number" min="1" value="10" class="w-16 bg-slate-800 border border-slate-600 rounded-lg py-1 px-2 text-sm text-center compra-qty" data-idx="${i}" />
@@ -798,14 +813,17 @@
           existing.stock += qty;
           existing.cost = price;
         } else {
+          const offer = prov.catalog.find(row => row.sku === sku);
           products.push({
             id: nextIds.product++,
             sku,
             name,
             desc: `Comprado a ${prov.name}`,
-            category: 'bebidas',
+            category: offer?.category || 'bebidas',
             cost: price,
-            price: Math.round(price * 1.8),
+            price: offer?.salePrice ?? Math.round(price * 1.8),
+            thumb: offer?.thumb,
+            hero: offer?.hero,
             stock: qty,
             image: ''
           });
@@ -835,11 +853,15 @@
     }
 
     // ==================== VENTAS ====================
+    function filteredSales() {
+      const q = document.getElementById('ventasSearch').value.trim().toLowerCase();
+      return ventas.filter(v => !q || v.id.toLowerCase().includes(q) || v.customer?.toLowerCase().includes(q) ||
+        v.items.some(item => item.name.toLowerCase().includes(q)));
+    }
+
     function renderVentas() {
       const tbody = document.getElementById('ventasTableBody');
-      const q = (document.getElementById('ventasSearch')?.value || '').toLowerCase();
-      let list = ventas;
-      if (q) list = list.filter(v => v.id.toLowerCase().includes(q) || v.items.some(i => i.name.toLowerCase().includes(q)));
+      const list = filteredSales();
       
       tbody.innerHTML = list.map(v => `
         <tr class="border-t border-slate-700/50 hover:bg-slate-800/30">
@@ -859,6 +881,7 @@
       const data = ventas.map(v => ({
         'Nº': v.id,
         'Fecha': v.date,
+        ...(companyConfig.ivaIncluido ? { Cliente: v.customer || 'Consumidor final' } : {}),
         'Items': v.items.map(i => `${i.qty}x ${i.name}`).join(', '),
         'Método': v.method,
         'Total': v.total

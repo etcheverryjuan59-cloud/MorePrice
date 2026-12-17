@@ -57,7 +57,8 @@ async function readSale(request: IncomingMessage, eventId: string, idempotencyKe
     }
     return { productId: item.productId, quantity: item.quantity };
   });
-  return { eventId, idempotencyKey, accountId: body.accountId, amount: body.amount,
+  if (body.testCustomer !== undefined && typeof body.testCustomer !== 'string') throw new SaleError(400,'Cliente inválido');
+  return { eventId, idempotencyKey, accountId: body.accountId, amount: body.amount, testCustomer:body.testCustomer,
     currency: body.currency, items };
 }
 

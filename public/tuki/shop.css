@@ -1,0 +1,63 @@
+.drinks-test .rail {overflow-y:auto}
+.tuki-access .drink-account{margin-top:18px;width:100%;color:inherit}
+.tuki-access .drink-account summary{cursor:pointer;padding:12px 0}
+.tuki-access .drink-account[open] label{display:block;margin:15px 0}
+.tuki-access .drink-account .primary{width:100%}
+.drinks-test .rail nav a{min-height:44px}
+.drinks-test .products{align-items:stretch}
+.drinks-test .product:has(.drink-image){display:flex;flex-direction:column;height:auto;min-width:0;text-align:left;overflow:hidden}
+.drinks-test .product .drink-image{width:100%;height:auto;aspect-ratio:3/2;display:block;object-fit:contain;background:var(--active);mix-blend-mode:normal}
+.drinks-test .product .body{width:100%;padding:10px;flex:1;display:flex;flex-direction:column;align-items:start;gap:3px;line-height:1.3;font-size:16px;font-weight:650}
+.drinks-test .product .body strong{font-size:14px;font-weight:550;white-space:normal;overflow-wrap:anywhere;margin-bottom:auto;padding-bottom:4px}
+.drinks-test .product .body small{font-size:12px;font-weight:400}
+.drinks-test .touch-product .qty{width:100%}
+.drink-filters,.drink-count,.drink-stock,.drink-person>div:last-child{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.drink-filters{margin-top:10px}
+.drink-filters select,.drink-directory input,.drink-client select{border-radius:11px;width:100%;min-width:0;padding:8px 10px;min-height:44px;font:inherit;color:inherit;border:1px solid var(--border,#819088);background:var(--surface,transparent)}
+.drink-filters select{flex:1;font-size:14px}
+.drink-filters select[data-facet=supplier]:has(option:checked:not([value=""])){flex:1.55}
+.drink-count{font-size:12px;color:var(--secondary);margin:10px 0 14px;flex-wrap:wrap}
+.drinks-test :is(.drink-directory,.drink-count) .linkbtn{background:var(--active);color:var(--text);padding:6px 10px;border:0;border-radius:9px;min-height:40px}
+.drinks-test .drink-count .linkbtn{min-height:34px;font-size:13px}
+.order-sheet .cart .drink-client,.drinks-test .drink-client{display:flex;flex-direction:column;gap:5px;margin:12px 0;font-weight:550;color:inherit}
+.drink-client select{font-size:15px;font-weight:400}
+.order-sheet .drink-client select{background:#fff;color:#16221a}
+[data-theme=dark] .order-sheet .drink-client select{background:#101611;color:#edf4ef}
+.drinks-test .drink-more{display:flex;width:100%;justify-content:center;margin:14px auto;min-height:46px}
+.drink-directory>small{display:block;margin:12px 0}
+.drink-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.drinks-test .drink-person,.drinks-test .drink-entry{padding:16px;margin:0;min-width:0;overflow-wrap:anywhere;display:flex;gap:6px;flex-direction:column;align-items:flex-start}
+.drinks-test .drink-person p,.drinks-test .drink-person h2{margin:0}
+.drink-person p,.drink-person small{font-size:14px;color:var(--secondary)}
+.drink-person h2{font-size:19px;font-weight:650}
+.drink-person strong{padding:6px 0}
+.drink-samples{display:flex;gap:5px;margin-bottom:6px}
+.drink-thumb{width:56px;height:56px;border-radius:10px;object-fit:cover}
+.drink-avatar{background:var(--active);color:var(--link);font-size:17px;font-weight:700;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;margin-bottom:6px}
+.drink-person>div:last-child{margin-top:auto;flex-wrap:wrap;width:100%}
+.drinks-test .drink-entry{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center}
+.drink-entry .drink-thumb{width:100%;height:auto}
+.drink-entry>div{display:grid;gap:4px;width:100%}
+.drink-entry>div>span{font-size:13px}
+.drink-stock{border-top:1px solid var(--border);margin-top:4px;padding-top:2px}
+.drink-stock .linkbtn{min-height:40px;font-size:14px}
+.drink-stock b{font-size:14px}
+@media(min-width:651px) and (max-width:1000px){
+  .drinks-test .topbar .operator{display:none}
+  .drinks-test .topbar .actions{flex:0 0 auto;flex-wrap:nowrap;width:auto}
+}
+@media(max-width:360px){
+  .drink-filters:has([data-facet=supplier] option:checked:not([value=""])){flex-wrap:wrap}
+  .drink-filters:has([data-facet=supplier] option:checked:not([value=""])) select{flex-basis:100%}
+}
+@media(max-width:640px) and (orientation:portrait){
+  .drinks-test .pos-grid>section .search-line{display:flex;margin-bottom:0}
+  .drinks-test .search-line label{flex:1}
+  .drinks-test .search-line button:disabled{display:none}
+  .drink-filters select{font-size:13px;padding:6px}
+  .drinks-test .drink-entry{grid-template-columns:60px minmax(0,1fr);padding:12px;gap:10px}
+  .drinks-test .product .body{padding:9px 8px 5px}
+  .drinks-test .product .body strong{font-size:13px}
+  .drink-count{margin:7px 0 10px;font-size:12px}
+  .drinks-test .rail nav a{min-height:40px}
+}

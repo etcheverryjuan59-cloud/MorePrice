@@ -2,6 +2,7 @@ import {buildFigure} from './tuki/model.js';
 import {posTotals} from './pos-totals.js';
 import {openImport} from './import.js';
 import {downloadReport} from './tuki/reports.js';
+import * as shop from './tuki/shop.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
@@ -72,7 +73,7 @@ function quantityControls(product){
  </div>`;
 }
 function productCard(product){
- const info=photo(product.name)+'<span class="body"><strong>'+view.esc(product.name)+'</strong>'+view.money(product.price,product.currency)+'<small>'+view.n(product.quantity)+' disponibles</small></span>';
+ const info=(shop.imageFor(product)||photo(product.name))+'<span class="body"><strong>'+view.esc(product.name)+'</strong>'+view.money(product.price,product.currency)+'<small>'+view.n(product.quantity)+' disponibles</small></span>';
  if(portrait.matches)return '<article class="product touch-product">'+info+quantityControls(product)+'</article>';
  return '<button class="product" data-add="'+product.id+'" '+(pending||Number(product.quantity)<1?'disabled':'')+'>'+info+'</button>';
 }
@@ -84,12 +85,17 @@ function order(){
 
  if(receipt&&!sheet.open)return '<section class="panel"><h2>Venta confirmada</h2><p>'+view.money(receipt.total,receipt.currency)+' · Efectivo</p><p class="ref">'+view.esc(receipt.operationId)+'</p>'+ticketButton(receipt.operationId)+'<button class="primary" data-next>Nueva venta</button></section>';
  const products=w.products.filter(p=>p.currency===a?.currency),lines=products.filter(p=>cart.has(p.id));
+ const choices=w.drinks?shop.filtered(s,products,query):products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase()));
+ const visible=w.drinks?choices.slice(0,s.shop.limit):choices;
+ const filters=w.drinks?shop.filters(s,choices.length):'';
+ const more=w.drinks?shop.more(s,choices.length):'';
+ const buyer=w.drinks?shop.selectCustomer(s,pending||busy):'';
  let totals, totalsError;
  try{totals=posTotals(products,cart);}catch(e){totalsError=e.message;}
  const amount=totals?.total||'0.0000';
  const units=[...cart.values()].reduce((sum,qty)=>sum+qty,0);
  const breakdown=pending?'':totalsError?'<p role="alert">'+view.esc(totalsError)+'</p>':'<div aria-label="Desglose de IVA"><small>Precios con IVA incluido · Desglose informativo</small><div class="row">Neto estimado <span>'+view.money(totals.net,a?.currency)+'</span></div>'+totals.taxes.map(t=>'<div class="row">'+(t.rate?'IVA '+t.rate+'%':'IVA 0% (exento)')+'<span>'+view.money(t.amount,a?.currency)+'</span></div>').join('')+'</div>';
- return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div><div class="products">'+products.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(query.toLowerCase())).map(productCard).join('')+'</div></section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+lines.map(p=>'<div class="row">'+view.esc(p.name)+quantityControls(p)+'<button class="remove-line" data-remove="'+p.id+'" aria-label="Eliminar '+view.esc(p.name)+'" '+(pending?'disabled':'')+'>Eliminar</button></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
+ return '<div class="pos-grid"><section><div class="search-line"><label><span class="sr-only">Buscar producto</span><input placeholder="Buscar producto…" id="search" value="'+view.esc(query)+'"></label><button type="button" disabled title="Escáner no disponible" aria-label="Escáner no disponible">⌗</button></div>'+filters+'<div class="products">'+visible.map(productCard).join('')+'</div>'+more+'</section><aside class="panel cart"><h2> '+icon('pos')+'Pedido actual <b class="count" aria-label="Productos distintos">'+lines.length+'</b></h2>'+buyer+lines.map(p=>'<div class="row">'+view.esc(p.name)+quantityControls(p)+'<button class="remove-line" data-remove="'+p.id+'" aria-label="Eliminar '+view.esc(p.name)+'" '+(pending?'disabled':'')+'>Eliminar</button></div>').join('')+breakdown+'<p class="sum"><span>Total</span>'+view.money(pending?.body.amount||amount,a?.currency)+'</p><button class="primary" data-pay '+(busy||(!pending&&(!lines.length||totalsError||!a))?'disabled':'')+'>'+icon('card')+(pending?'Recuperar confirmación':'Cobrar en efectivo')+'</button><div class="pay-brands">'+['visa','mastercard','mercado-pago','oca'].map(k=>'<button disabled aria-label="Pago con '+k+' no disponible" title="Medio no habilitado"><img src="/pool/pagos/'+k+'.png" alt=""></button>').join('')+'</div></aside></div><div class="mobile-total"><div aria-live="polite"><small class="mobile-units">'+units+(units===1?' artículo':' artículos')+' · Total</small><b>'+view.money(pending?.body.amount||amount,a?.currency)+'</b></div><button class="btn" data-cart>Ver pedido</button></div>';
 }
 function labelTableFields(container){
  for(const table of container.querySelectorAll('table[data-fields]')){
@@ -100,7 +106,8 @@ function labelTableFields(container){
  }
 }
 function render(){
- const f={resumen:view.dashboard,venta:order,inventario:view.inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users}[s.view]||view.dashboard;
+ const inventory=state=>state.w.drinks?shop.inventory(state,p=>'<button class="linkbtn" data-product="'+p.id+'">'+(state.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button>'):view.inventory(state);
+ const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
@@ -134,6 +141,19 @@ function renderLogin(){
    trial.type='button';trial.className='primary';trial.dataset.previewTrial='';
    trial.textContent='Probar punto de venta';
    form.querySelector('p').after(trial);
+   if(url.searchParams.get('bebidas')==='1'){
+     const demo=form.querySelector('.demo-entry');
+     form.querySelector('h1').textContent='Barra de prueba';
+     form.querySelector('p').textContent='Bebidas, clientes y precios simulados en UYU.';
+     demo.href='/tuki/index.html?bebidas=1#entrar';
+     demo.textContent='Simular compras sin guardar cambios';
+     trial.after(demo);
+     const options=document.createElement('details');
+     options.innerHTML='<summary>Ingresar con mi cuenta</summary>';
+     options.className='drink-account';
+     options.append(...form.querySelectorAll('label, button[type=submit]'));
+     form.append(options);
+   }
  }
 }
 let signedIn=false;
@@ -146,8 +166,18 @@ async function load(){
  try{
  if(!event){const data=await api('/events');root.innerHTML=view.picker(data.events);await accountAppearance();return;}
  s.w=await api('/events/'+event+'/workspace');s.stale=false;await accountAppearance();
+ shop.prepare(s,url);
  s.stockReceipts=JSON.parse(sessionStorage.getItem(storage()+':restocks')||'{}');
  const saved=JSON.parse(localStorage.getItem(storage())||'{}');pending=saved.pending;receipt=saved.receipt;
+ if(s.w.drinks&&s.view==='venta'){
+   const key=storage()+':buyer';
+   const id=pending?pending.body.testCustomer:url.searchParams.get('cliente')||sessionStorage.getItem(key);
+   s.shop.customer=shop.customer(s,id)?.id||'';
+   if(url.searchParams.has('cliente')){
+     url.searchParams.delete('cliente');history.replaceState(null,'',url);
+     if(!pending&&!receipt)sessionStorage.setItem(key,s.shop.customer);
+   }
+ }
  const draft=JSON.parse(sessionStorage.getItem(storage()+':draft')||'[]');
  if(!cart.size&&!receipt)for(const [id,q] of draft)if(wellFormedDraft(id,q))cart.set(id,q);
  if(pending)for(const i of pending.body.items)cart.set(i.productId,Number(i.quantity));
@@ -179,9 +209,18 @@ document.addEventListener('click',async e=>{
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
    }
    if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
+   if(b.hasAttribute('data-more-drinks')&&s.shop){
+     const y=scrollY;s.shop.limit+=24;render();window.scrollTo(0,y);return;
+   }
+   if(b.hasAttribute('data-reset-drinks')&&s.shop){
+     Object.assign(s.shop,{category:'',supplier:'',search:'',limit:24});query='';render();return;
+   }
    if(b.hasAttribute('data-export')){
      b.disabled=true;b.textContent='Preparando Excel…';
-     try{await downloadReport(s);}
+     try{
+       const filtered=s.w.drinks&&s.view==='inventario'?shop.filtered(s,s.w.products,s.shop.search):null;
+       await downloadReport(filtered?{...s,w:{...s.w,products:filtered}}:s);
+     }
      finally{b.disabled=false;b.textContent='Exportar Excel';}
      return;
    }
@@ -205,13 +244,14 @@ document.addEventListener('click',async e=>{
  if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');location.href='/app';}
  if(b.dataset.op){
    const operation=s.w.operations.find(o=>o.id===b.dataset.op);
-   detail(view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
+   detail((operation.customer?'<p>Cliente · '+view.esc(operation.customer)+'</p>':'')+view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
  }
  if(b.dataset.ticket){
    const sale=s.w.operations.find(o=>o.id===b.dataset.ticket&&o.saleId);
    if(!sale)throw new Error('Actualizá Ventas para descargar el ticket.');
    downloadTukiTicket({
      id:sale.saleId,name:s.w.event.name,currency:sale.currency,total:sale.total,
+     operator:sale.operator,customer:sale.customer,
      date:new Date(sale.at).toLocaleString('es-UY',{timeZone:'America/Montevideo'}),
      method:sale.payments.map(p=>p.method==='CASH'?'Efectivo':p.method).join(', '),
      items:sale.items.map(item=>({...item,qty:view.n(item.quantity)}))
@@ -221,9 +261,10 @@ document.addEventListener('click',async e=>{
  if((b.dataset.add||b.dataset.minus)&&!pending&&!busy){const id=b.dataset.add||b.dataset.minus,p=s.w.products.find(x=>x.id===id),q=Math.min(Math.floor(Number(p.quantity)),(cart.get(id)||0)+(b.dataset.add?1:-1));if(q>0)cart.set(id,q);else cart.delete(id);sessionStorage.setItem(storage()+':draft',JSON.stringify([...cart]));render();}
  if(b.hasAttribute('data-next')){localStorage.removeItem(storage());receipt=null;cart.clear();await load();}
  if(b.hasAttribute('data-pay')&&!busy){busy=true;
- try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,amount:posTotals(s.w.products,cart).total,items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
+ try{if(!pending){const a=s.w.accounts.find(x=>x.currency===s.w.event.currency);pending={key:crypto.randomUUID(),body:{accountId:a.id,currency:a.currency,...(s.w.drinks&&s.shop.customer?{testCustomer:s.shop.customer}:{}),amount:posTotals(s.w.products,cart).total,items:[...cart].map(([productId,q])=>({productId,quantity:String(q)}))}};}
+
  localStorage.setItem(storage(),JSON.stringify({pending}));render();
- receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');notify('');await load();
+ receipt=await api('/events/'+event+'/sales/cash','POST',pending.body,pending.key);localStorage.setItem(storage(),JSON.stringify({receipt}));pending=null;cart.clear();sessionStorage.removeItem(storage()+':draft');sessionStorage.removeItem(storage()+':buyer');if(s.shop)s.shop.customer='';notify('');await load();
  }catch(err){
    if(err.status===409){localStorage.removeItem(storage());pending=null;await load();}
    notify(!err.status||err.status>=500?'No recibimos la confirmación. Usá «Recuperar confirmación» para consultar el mismo cobro.':err.message);
@@ -231,7 +272,24 @@ document.addEventListener('click',async e=>{
  }catch(err){notify(err.message);}
 });
 document.addEventListener('change',e=>{if(['period','banner-period'].includes(e.target.id)){url.searchParams.set('periodo',e.target.value);url.searchParams.delete('filtro');location.href=url.href;}});
-document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;render();const field=document.querySelector('#search');field.focus();field.setSelectionRange(query.length,query.length);}});
+document.addEventListener('change',e=>{
+ if(!s.w?.drinks)return;
+ if(e.target.id==='drink-client'&&!busy&&!pending){
+   s.shop.customer=e.target.value;sessionStorage.setItem(storage()+':buyer',s.shop.customer);
+ }else if(['category','supplier'].includes(e.target.dataset.facet)){
+   s.shop[e.target.dataset.facet]=e.target.value;s.shop.limit=24;render();
+ }
+});
+document.addEventListener('input',e=>{
+ const id=e.target.id;
+ if(id!=='search'&&id!=='drink-search')return;
+ const value=e.target.value,caret=e.target.selectionStart;
+ if(id==='search')query=value;else s.shop.search=value;
+ if(s.shop)s.shop.limit=24;
+ render();
+ const field=document.getElementById(id);
+ field.focus({preventScroll:true});field.setSelectionRange(caret,caret);
+});
 async function submitRestock(form, body) {
  const productId = form.dataset.id;
  const store = storage()+':restocks';
