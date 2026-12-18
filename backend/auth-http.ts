@@ -1,4 +1,6 @@
 import { createImportHandler } from './import-http.ts';
+import { createBatchImportHandler } from './purchases-import.ts';
+import { createPurchaseHandler } from './purchases.ts';
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -131,6 +133,8 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const adjustment = createStockAdjustmentHandler({ pool, authenticate: authenticateSession, onError });
   const catalogWrite = createCatalogWriteHandler({ pool, authenticate: authenticateSession, onError });
   const imports = createImportHandler({ pool, authenticate: authenticateSession, onError });
+  const purchases = createPurchaseHandler({ pool, authenticate: authenticateSession, onError });
+  const confirmImport = createBatchImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
   return async (request: IncomingMessage, response: ServerResponse) => {
@@ -193,6 +197,14 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       }
       if (path && /^\/events\/[^/]+\/inventory\/adjustments$/.test(path)) {
         await adjustment(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/purchases$/.test(path)) {
+        await purchases(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/inventory\/imports\/confirm$/.test(path)) {
+        await confirmImport(request, response);
         return;
       }
       if (path && /^\/events\/[^/]+\/inventory\/imports\/(extract|preview)$/.test(path)) {

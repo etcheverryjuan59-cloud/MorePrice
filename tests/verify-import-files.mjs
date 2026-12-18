@@ -11,6 +11,10 @@ for(const ext of ['xls','xlsx']){
  const result=await extractDocument('stock.'+ext,bytes);
  assert.deepEqual(result[0].rows,table);
 }
+book.Sheets.Stock.A2={t:'n',v:1,z:'000'};
+book.Sheets.Stock.B2={t:'n',v:1500.25,z:'#,##0'};
+const numeric=await extractDocument('compra.xlsx',XLSX.write(book,{type:'buffer',bookType:'xlsx'}),true);
+assert.deepEqual(numeric[0].rows[1],['001','1500.25']);
 book.Sheets.Stock.B2={t:'n',v:2,f:'1+1'};
 await assert.rejects(extractDocument('formula.xlsx',XLSX.write(book,{type:'buffer',bookType:'xlsx'})),/fórmulas/);
 await assert.rejects(extractDocument('invalido.xlsx',Buffer.from('texto')),/formato/);

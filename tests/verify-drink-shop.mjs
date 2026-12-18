@@ -99,7 +99,7 @@ try{
  const original=initial.products.find(p=>p.sku==='TB-CCO-600');
  const originalStock=Number(original.quantity),cash=Number(initial.accounts[0].balance);
  const count=globalThis.TukiBebidas.products.length;
- assert.equal(initial.products.length,count);
+ assert.equal(initial.products.filter(p=>globalThis.TukiBebidas.products.some(row=>row.sku===p.sku)).length,count);
  assert.equal(initial.drinks.suppliers.length,8);
  assert.equal(initial.drinks.customers.length,20);
  assert.equal(await page.locator('.products .product').count(),24);

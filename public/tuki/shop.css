@@ -1,4 +1,62 @@
 .drinks-test .rail {overflow-y:auto}
+.drinks-test .drink-person>div:last-child{flex-wrap:wrap}
+.drinks-test .drink-person [data-buy],.drinks-test [data-load-products],.inbound-actions .primary{font-size:15px;min-height:44px;border-radius:10px;padding:10px 14px}
+.purchases{max-width:840px;margin:auto}
+.purchases h2{font-size:17px;margin:20px 0 12px}
+.inbound-actions,.purchases .buy-overview,.purchases .buy-recent,.supply-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.inbound-actions{margin:12px 0}
+.purchases .buy-overview,.purchases .buy-recent{width:100%;padding:16px;margin:10px 0;text-align:left;overflow-wrap:anywhere}
+.purchases .buy-overview b,.purchases .buy-recent small,.supply-row small{display:block;margin-top:4px}
+.purchases .buy-overview b{font-size:clamp(18px,4vw,24px)}
+.buy-recent span:last-child{text-align:right;margin-left:auto}
+.buy-recent small,.purchases small,#inbound small{font-size:13px;opacity:.85;line-height:1.45}
+#detail:has(#inbound){max-width:min(94vw,570px);max-height:92dvh;padding:18px;overscroll-behavior:contain}
+#detail:has(#inbound) #close-detail{width:100%;min-height:42px;margin:4px 0}
+[data-theme=light] #detail:has(#inbound){background:#fff;color:#15261c;border-color:#d4e0d8}
+[data-theme=light] #inbound label,[data-theme=light] #inbound small{color:#40594b}
+[data-theme=light] #detail:has(#inbound) .btn{background:#f7faf8;color:#173827;border-color:#cbdad1}
+[data-theme=light] #inbound .linkbtn{background:transparent;color:#11663e}
+[data-theme=light] #inbound .primary{color:white;background:#087b46;border-color:#087b46}
+#inbound select,#inbound input{color-scheme:inherit}
+[data-theme=light] #inbound{color-scheme:light}
+[data-theme=dark] #inbound{color-scheme:dark}
+#inbound{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+#inbound p{margin:8px 0 14px}
+#inbound label{display:block;min-width:0;font-size:14px;font-weight:600;margin:10px 0}
+#inbound [hidden]{display:none}
+#inbound input:not([type=checkbox]),#inbound select{color:inherit;background:transparent;display:block;width:100%;min-width:0;max-width:100%;border:1px solid #85938a;min-height:44px;padding:8px;border-radius:10px;font-size:16px;font-weight:400;box-sizing:border-box;margin-top:4px}
+#inbound option{background:Canvas;color:CanvasText}
+#inbound .supply-file{position:relative}
+#inbound .supply-file .btn{width:100%;min-height:46px;text-align:center}
+#inbound .supply-file input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;height:100%}
+#inbound .supply-file:focus-within{outline:2px solid #cf8111;outline-offset:2px;border-radius:10px}
+[data-theme=light] .drinks-test td .linkbtn{background:#e2f1e7;color:#105534}
+#inbound .supply-error{color:#a2222a;font-weight:600}
+[data-theme=dark] #inbound .supply-error{color:#ff959c}
+#inbound .supply-error:empty,#buy-results:empty{display:none}
+#buy-results,.supply-list{overflow:auto;max-height:36dvh;overscroll-behavior:contain}
+#inbound .supply-row{border:0;border-bottom:1px solid #88958c55;background:transparent;width:100%;text-align:left;color:inherit;min-height:52px;padding:9px 0;line-height:1.25}
+#inbound .supply-row img{display:block;width:44px;height:44px;border-radius:10px}
+.supply-row span{flex:1 1 120px;min-width:0}
+#inbound button.supply-row b{font-size:22px;border-radius:9px;background:#138d5721;padding:6px}
+.buy-line,.load-map{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:2px 10px}
+.buy-line,.supply-impact{background:#18945814;border-radius:12px;padding:12px;margin:12px 0}
+.buy-line .linkbtn{justify-self:end;min-height:38px}
+.buy-line>strong{grid-column:1/-1}
+.buy-line>.linkbtn{grid-column:1/-1;grid-row:3;justify-self:start}
+.supply-impact{display:grid;gap:6px}
+.supply-impact strong{font-size:17px}
+#inbound a:not(.btn){color:inherit;text-decoration:underline;padding:8px 0;text-align:center}
+#inbound .repeat-import{padding:12px;border-radius:10px;background:#df9e192b}
+#repeat-inbound{width:20px;height:20px;vertical-align:middle}
+#inbound .primary:disabled{opacity:.5}
+@media(max-width:460px){
+ #detail:has(#inbound){padding:14px}
+ #inbound h2{font-size:21px}
+ #inbound .inbound-actions>*{flex:1 1 auto}
+ .purchases .buy-overview,.purchases .buy-recent{padding:12px;gap:8px}
+ .purchases .buy-recent span:first-child{flex:1 1 120px}
+}
 .tuki-access .drink-account{margin-top:18px;width:100%;color:inherit}
 .tuki-access .drink-account summary{cursor:pointer;padding:12px 0}
 .tuki-access .drink-account[open] label{display:block;margin:15px 0}

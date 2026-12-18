@@ -1,11 +1,11 @@
 // Los datos proceden del mismo evento y filtro que la tabla visible.
-import {ledgerOperations} from '../views.js';
+import {ledgerOperations,periodOps} from '../views.js';
 
 const localTime = new Intl.DateTimeFormat('es-UY', {
   timeZone:'America/Montevideo', dateStyle:'short', timeStyle:'medium'
 });
 const timestamp = op => localTime.format(new Date(op.at));
-const kinds = {SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste'};
+const kinds = {SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos'};
 const methods = {CASH:'Efectivo', DEBIT:'Débito', CREDIT:'Crédito', QR:'QR', TRANSFER:'Transferencia', OTHER:'Otro'};
 // Excel conserva hasta 15 dígitos significativos. Guardar los importes mayores como texto exacto.
 function decimal(value){
@@ -37,9 +37,18 @@ export function buildReport(s, XLSX){
     return book;
   }
 
-  const ops=ledgerOperations(s);
+  const ops=s.view==='compras'?periodOps(s).filter(o=>o.purchase):ledgerOperations(s);
   const common=['Fecha y hora (Uruguay)','Evento','Operación'];
   const base=o=>[timestamp(o),event.name,o.id];
+  if(s.view==='compras'){
+    add('Compras',[...common,'Proveedor','Responsable','Medio de pago','Moneda','Importe','Salida de efectivo'],
+      ops.map(o=>[...base(o),o.purchase.supplierName,o.operator,methods[o.purchase.payment],event.currency,
+        decimal(o.purchase.total),o.purchase.payment==='CASH'?decimal(o.purchase.total):0]));
+    add('Productos',[...common,'Proveedor','Producto','Cantidad','Costo unitario','Importe'],ops.flatMap(o=>
+      o.purchase.items.map(i=>[...base(o),o.purchase.supplierName,o.stock.find(m=>m.id===i.productId)?.name,
+        decimal(i.quantity),decimal(i.unitCost),decimal(i.total)])));
+    return book;
+  }
   if(s.view==='ventas'){
     add('Ventas',[...common,'Ticket','Responsable','Moneda','Total','Cliente'],
       ops.map(o=>[...base(o),o.saleId,o.operator,o.currency,decimal(o.total),o.customer||'']));

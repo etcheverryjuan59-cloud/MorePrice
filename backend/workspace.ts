@@ -5,6 +5,7 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
   const { rows: operations } = await db.query(`
     SELECT o.id, o.type, o.status, o.effective_at AS at, o.reason, o.source,
            CASE WHEN o.notes ~ '^TB-CLI-[0-9]{3}$' THEN o.notes END AS "testCustomer",
+           CASE WHEN o.type='PURCHASE' AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS purchase,
            u.display_name AS operator, s.id AS "saleId", s.total, s.currency,
            coalesce(lines.items,'[]') AS items, coalesce(paid.items,'[]') AS payments,
            coalesce(stock.items,'[]') AS stock, coalesce(cash.items,'[]') AS cash
@@ -45,10 +46,11 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
     const {rows:customers}=await db.query(`SELECT document AS id, name, email, address AS city
       FROM more_price.customers WHERE notes=$1 AND document_type='OTRO' AND document ~ '^TB-CLI-[0-9]{3}$'
       AND status='ACTIVE' ORDER BY name`,scope);
-    const {rows:suppliers}=await db.query(`SELECT split_part(email,'@',1) AS id, name, email, contact_name AS contact, address AS city
+    const {rows:suppliers}=await db.query(`SELECT id AS "supplierId", split_part(email,'@',1) AS id, name, email, contact_name AS contact, address AS city
       FROM more_price.suppliers WHERE notes=$1 AND email LIKE '%@proveedores.example.invalid'
       AND status='ACTIVE' ORDER BY name`,scope);
-    return {operations,identity,members,drinks:{customers,suppliers}};
+    const trial = process.env.VERCEL_ENV==='preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT===eventId;
+    return {operations,identity,members,drinks:{customers,suppliers,trial}};
   }
   return {operations,identity,members};
 }

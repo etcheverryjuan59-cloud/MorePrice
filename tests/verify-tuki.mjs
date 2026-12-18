@@ -35,7 +35,8 @@ const cases=[
   'backend/verify-products-prices.mjs','backend/verify-stock-adjustment.mjs','backend/verify-cash-api.mjs',
   'tests/verify-import-files.mjs','tests/verify-import-ui.mjs','tests/verify-admin-ui.mjs',
   'tests/verify-pos-ui.mjs','tests/verify-reports.mjs','tests/verify-demo-inventory.mjs','tests/verify-interface.mjs',
-  'tests/verify-ticket.mjs','tests/verify-drink-shop.mjs','tests/verify-demo-drinks.mjs'
+  'tests/verify-ticket.mjs','tests/verify-drink-shop.mjs','tests/verify-demo-drinks.mjs',
+  'tests/verify-purchase-api.mjs','tests/verify-purchase-ui.mjs'
 ];
 const selected=process.argv.slice(2);
 delete env.TUKI_BEVERAGE_PREVIEW;

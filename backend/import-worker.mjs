@@ -48,6 +48,9 @@ async function extract() {
   if(range.e.r-range.s.r+1>MAX_ROWS || range.e.c-range.s.c+1>MAX_COLUMNS)throw Error('Máximo 1000 filas y 40 columnas por hoja');
   for(const [address,cell] of Object.entries(sheet)){
    if(!address.startsWith('!') && (cell.f || cell.t==='e'))throw Error('La hoja contiene fórmulas o errores. Exportá valores antes de importar');
+   // En una carga de productos el formato de miles, moneda o redondeo no es el valor.
+   // Conservar los códigos numéricos con ceros a la izquierda.
+   if(workerData.numericValues && cell.t==='n' && !/^0\d+$/.test(cell.w||''))cell.w=String(cell.v);
   }
   return table(name,XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:'',blankrows:true}));
  }).filter(t=>t.rows.length);

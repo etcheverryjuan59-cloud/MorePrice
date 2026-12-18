@@ -18,7 +18,15 @@ export function imageFor(p,compact=false){
 export function prepare(s,url){
   if(!s.w.drinks)return;
   const w=s.w;
-  for(const p of w.products)p.sample=bySku.get(p.sku);
+  s.canSupply=w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
+  for(const p of w.products){
+    p.sample=bySku.get(p.sku)||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
+    const recent=w.operations.find(o=>o.purchase?.items.some(i=>i.productId===p.id));
+    if(recent){
+      p.lastCost=recent.purchase.items.find(i=>i.productId===p.id).unitCost;
+      p.lastSupplier=w.drinks.suppliers.find(v=>v.supplierId===recent.purchase.supplierId)?.id;
+    }
+  }
   w.products.sort((a,b)=>(a.sample?.order??Infinity)-(b.sample?.order??Infinity));
   for(const o of w.operations)if(o.testCustomer)o.customer=customer(s,o.testCustomer)?.name;
   if(!s.shop){
@@ -28,7 +36,7 @@ export function prepare(s,url){
 }
 export function filtered(s,products,q){
   const {supplier,category}=s.shop;
-  return products.filter(p=>(!supplier||p.sample?.supplierId===supplier)&&(!category||category===p.sample?.category)
+  return products.filter(p=>(!supplier||p.sample?.supplierId===supplier||p.lastSupplier===supplier)&&(!category||category===p.sample?.category)
     &&(!q||matching([p.name,p.sku,p.sample?.category,vendor(s,p.sample?.supplierId)?.name].join(' '),q)));
 }
 export function filters(s,count){
@@ -52,7 +60,7 @@ export function directories(s){
   const rows=clients?s.w.drinks.customers:s.w.drinks.suppliers;
   const cards=rows.map(row=>{
     const person=clients?data.customers.find(c=>c.id===row.id):data.suppliers.find(v=>v.id===row.id);
-    const catalog=clients?[]:s.w.products.filter(p=>p.sample?.supplierId===row.id);
+    const catalog=clients?[]:s.w.products.filter(p=>p.sample?.supplierId===row.id||p.lastSupplier===row.id);
     const purchases=clients?s.w.operations.filter(o=>o.saleId&&o.testCustomer===row.id):[];
     const label=clients?person?.type:person?.days;
     const tokens=[row.name,row.email,row.city,row.contact,label,row.id,...catalog.map(p=>p.name)].join(' ');
@@ -62,7 +70,8 @@ export function directories(s){
     const badge=clients?'<span class="drink-avatar">'+esc(row.name.split(' ').slice(0,2).map(x=>x[0]).join(''))+'</span>':
       '<div class="drink-samples">'+catalog.slice(0,4).map(p=>imageFor(p,true)).join('')+'</div>';
     const action=clients?(s.w.event.role==='VIEWER'?'':'<a class="btn" href="'+link(s,'venta','cliente',row.id)+'">Vender a este cliente</a>'):
-      '<a class="btn" href="'+link(s,'inventario','proveedor',row.id)+'">Ver catálogo</a>';
+      '<a class="btn" href="'+link(s,'inventario','proveedor',row.id)+'">Ver catálogo</a>'+
+      (s.canSupply?'<button class="primary" data-buy="'+esc(row.supplierId)+'">Comprar</button>':'');
     const detail=clients&&purchases.length?'<button class="linkbtn" data-op="'+esc(purchases[0].id)+'">Última compra</button>':'';
     return `<article class="panel drink-person">${badge}<h2>${esc(row.name)}</h2>
       <p>${esc(clients?label:row.contact)} · ${esc(row.city)}</p><p>${esc(row.email)}</p>
@@ -78,12 +87,12 @@ export function inventory(s,stockFormLink){
   const rows=filtered(s,s.w.products,s.shop.search);
   const body=rows.slice(0,s.shop.limit).map(p=>`<article class="panel drink-entry">
     ${imageFor(p,true)}<div><strong>${esc(p.name)}</strong>
-    <small>${esc(p.sku)} · ${esc(vendor(s,p.sample?.supplierId)?.name)}</small>
-    <span>Venta <b>${money(p.price,p.currency)}</b> · Costo ${money(p.sample?.cost,p.currency)}</span>
+    <small>${esc(p.sku)} · ${esc(vendor(s,p.lastSupplier||p.sample?.supplierId)?.name||'Importado')}</small>
+    <span>Venta <b>${money(p.price,p.currency)}</b>${p.lastCost?' · Último costo '+money(p.lastCost,p.currency):p.sample?.cost?' · Costo '+money(p.sample.cost,p.currency):''}</span>
     <div class="drink-stock"><b>${n(p.quantity)} ud.</b>${stockFormLink(p)}</div></div>
   </article>`).join('');
   return `<div class="drink-directory"><div class="report-actions">
-    ${s.w.event.role==='ADMIN'?'<button class="btn" data-import>Importar archivo</button>':''}
+    ${s.canSupply?'<button class="primary" data-load-products>Importar productos</button>':''}
     <button class="btn" data-export ${!rows.length||s.stale?'disabled':''}>Exportar Excel</button></div>
     <input id="drink-search" type="search" aria-label="Buscar en productos" placeholder="Buscar bebida, proveedor o código" value="${esc(s.shop.search)}">
     ${filters(s,rows.length)}<div class="drink-grid">${body}</div>${more(s,rows.length)}</div>`;

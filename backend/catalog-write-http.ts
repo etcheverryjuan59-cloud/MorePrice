@@ -79,6 +79,7 @@ function validateSupplier(body: Record<string, unknown>) {
 
 function validateProduct(body: Record<string, unknown>) {
   const sku = text(body.sku, 'El código', 100, true)!.toUpperCase();
+  if (/^~[0-9A-F-]{36}:/.test(sku)) throw new SaleError(400, 'Prefijo reservado para productos del evento');
   const raw = body.taxRate;
   const rate = raw == null || raw === '' ? 22
     : typeof raw === 'number' ? raw
@@ -214,7 +215,8 @@ async function writePrice(pool: DatabasePool, actor: string, event: string, prod
       return { productId: product, eventId: event, replayed: true };
     }
     if (['CLOSED', 'CANCELLED'].includes(String(admin.rows[0].event_status))) throw new SaleError(409, 'Este evento ya no admite cambios de precios');
-    const catalog = await db.query('SELECT status FROM more_price.products WHERE id=$1 FOR SHARE', [product]);
+    const catalog = await db.query(`SELECT status FROM more_price.products WHERE id=$1
+      AND (sku IS NULL OR sku !~* '^~[a-f0-9-]{36}:' OR left(sku,38)='~'||$2::text||':') FOR SHARE`, [product,event]);
     if (!catalog.rows.length) throw new SaleError(404, 'Producto no encontrado');
     if (eventStatus === 'ACTIVE' && catalog.rows[0].status !== 'ACTIVE') throw new SaleError(409, 'El producto está dado de baja en el catálogo');
     await db.query(`

@@ -3,6 +3,7 @@ import {posTotals} from './pos-totals.js';
 import {openImport} from './import.js';
 import {downloadReport} from './tuki/reports.js';
 import * as shop from './tuki/shop.js';
+import {historyView,openSupply} from './tuki/supply.js';
 import {dashboard,slugs,modes} from './pool.js';
 import {icon} from './icons.js';
 import * as view from './views.js';
@@ -12,6 +13,7 @@ const root=document.querySelector('#app'), dialog=document.querySelector('#detai
 const url=new URL(location.href);
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();
+const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&s.view==='compras';
 let busy=false, pending, receipt, query='';
 const hiddenSeries=new Set();
 async function api(path,method='GET',body,key){
@@ -107,7 +109,7 @@ function labelTableFields(container){
 }
 function render(){
  const inventory=state=>state.w.drinks?shop.inventory(state,p=>'<button class="linkbtn" data-product="'+p.id+'">'+(state.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button>'):view.inventory(state);
- const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories}[s.view]||view.dashboard;
+ const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
@@ -144,7 +146,8 @@ function renderLogin(){
    if(url.searchParams.get('bebidas')==='1'){
      const demo=form.querySelector('.demo-entry');
      form.querySelector('h1').textContent='Barra de prueba';
-     form.querySelector('p').textContent='Bebidas, clientes y precios simulados en UYU.';
+     form.querySelector('p').textContent='Ventas, compras e importaciones se guardan en el evento de prueba. Precios simulados en UYU.';
+     trial.textContent=purchaseTrial?'Entrar a Compras':'Entrar a la barra de prueba';
      demo.href='/tuki/index.html?bebidas=1#entrar';
      demo.textContent='Simular compras sin guardar cambios';
      trial.after(demo);
@@ -194,7 +197,7 @@ document.addEventListener('click',async e=>{
      b.disabled=true;
      try{
        const {eventId}=await api('/auth/preview-trial','POST',{});
-       location.assign('/app?'+new URLSearchParams({evento:eventId,vista:'venta'}));
+       location.assign('/app?'+new URLSearchParams({evento:eventId,vista:purchaseTrial?'compras':'venta'}));
      }finally{b.disabled=false}
      return;
    }
@@ -207,6 +210,10 @@ document.addEventListener('click',async e=>{
      const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
      document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme);
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
+   }
+   if(b.hasAttribute('data-buy')||b.hasAttribute('data-load-products')){
+     openSupply({s,api,detail,reload:load},b.hasAttribute('data-buy')?'buy':'import',b.dataset.buy);
+     return;
    }
    if(b.hasAttribute('data-import'))openImport({event,userId:s.w.userId,api,detail,reload:load});
    if(b.hasAttribute('data-more-drinks')&&s.shop){
@@ -332,6 +339,6 @@ document.addEventListener('submit',async e=>{
  }catch(err){notify(err.message);}finally{submit.disabled=false;}
 });
 if(!event)renderLogin();
-await load();
+if(!purchaseTrial)await load();
 refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});
 setInterval(()=>{if(!document.hidden&&s.w&&s.view==='resumen'&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);

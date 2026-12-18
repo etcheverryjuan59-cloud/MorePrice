@@ -1,4 +1,5 @@
 import { loadWorkspace } from './workspace.ts';
+import { visibleSku } from './purchases-import.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SaleError, type DatabaseClient, type DatabasePool } from './cash-sale.ts';
 
@@ -35,6 +36,7 @@ async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, u
     ) sold ON sold.product_id = ep.product_id
     WHERE ep.event_id = $1 AND ep.status = 'ACTIVE' AND p.status = 'ACTIVE'
     ORDER BY p.name, ep.product_id`, args);
+  for (const p of products.rows) if (typeof p.sku === 'string') p.sku = visibleSku(String(event.id),p.sku);
   const accounts = await db.query(`
     SELECT a.id, a.name, a.currency, f.balance
     FROM more_price.accounts a JOIN more_price.financial_states f ON f.account_id = a.id
