@@ -1,25 +1,15 @@
 import {n,money,esc,href,date,periodOps} from '../views.js';
 import {imageFor} from './shop.js';
+import {amount,scaled,simple} from './supply-money.js';
+import {supplierStatement} from './payables.js';
+import {accountLink,dueLabel,changeRow} from './accounts.js';
 
 const normalize=value=>String(value??'').trim().replace(/\s+/g,' ').toUpperCase();
 const search=value=>normalize(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-_]/g,' ');
 const option=(id,text)=>`<option value="${esc(id)}">${esc(text)}</option>`;
 const pendingKey=s=>'tuki:inbound:'+s.w.event.id+':'+s.w.userId;
-const cashName=payment=>payment==='CASH'?'Efectivo':'Transferencia';
-const simple=(value,digits)=>{
-  const raw=String(value??'').trim().replace(',','.');
-  if(!/^\d{1,14}(\.\d+)?$/.test(raw)||!Number(raw))return '';
-  const [a,b='']=raw.split('.');
-  const tail=b.replace(/0+$/,'');
-  if(tail.length>digits)return '';
-  return String(BigInt(a))+(tail?'.'+tail:'');
-};
-const scaled=(value,digits)=>{
-  const [whole,part='']=value.split('.');
-  return BigInt(whole+part.padEnd(digits,'0'));
-};
+const cashName=payment=>payment==='CASH'?'Efectivo':payment==='CREDIT'?'A crédito':'Transferencia';
 const subtotal=i=>(scaled(i.quantity,3)*scaled(i.unitCost,2)+500n)/1000n;
-const amount=cents=>'UYU '+(cents/100n).toLocaleString('es-UY')+','+String(cents%100n).padStart(2,'0');
 const product=(s,id)=>s.w.products.find(p=>p.id===id);
 const itemName=(s,i)=>product(s,i.productId)?.name||i.name||'Producto';
 const active=()=>document.querySelector('#detail[open] #inbound');
@@ -29,17 +19,25 @@ const link=(s,page,label)=>`<a class="btn" href="${esc(href(s,page))}">${label}<
 export function historyView(s){
   if(!s.w.drinks)return '';
   const orders=periodOps(s).filter(o=>o.purchase);
+  const debts=new Map();
+  for(const id of new Set(orders.filter(o=>o.purchase.payment==='CREDIT').map(o=>o.purchase.supplierId))){
+    for(const d of supplierStatement(s.w,id).debts)debts.set(d.operation.id,scaled(d.pending));
+  }
+  const pending=orders.reduce((a,o)=>a+(debts.get(o.id)||0n),0n);
+  const disbursed=periodOps(s).reduce((a,o)=>a+(o.supplierPayment?.payment==='CASH'?scaled(o.supplierPayment.amount):0n),0n);
   const sum=items=>items.reduce((a,o)=>a+scaled(o.purchase.total,2),0n);
   const recover=localStorage.getItem(pendingKey(s));
   return `<div class="purchases">
     <div class="inbound-actions">${s.canSupply?'<button class="primary" data-buy="">'+(recover?'Recuperar operación':'+ Nueva compra')+'</button>':''}
     <button class="btn" data-export ${!orders.length||s.stale?'disabled':''}>Exportar Excel</button></div>
     <section class="panel buy-overview"><div><small>Total comprado</small><b>${amount(sum(orders))}</b></div>
-    <div><small>Pagado en efectivo</small><b>${amount(sum(orders.filter(o=>o.purchase.payment==='CASH')))}</b></div></section>
+    <div><small>Salidas de efectivo</small><b>${amount(sum(orders.filter(o=>o.purchase.payment==='CASH'))+disbursed)}</b></div></section>
+    <a class="panel buy-recent" href="${esc(href(s,'cuentas'))}"><span>Por pagar de estas compras<small>Ver cuentas corrientes ›</small></span><strong>${amount(pending)}</strong></a>
     <h2>${orders.length} ${orders.length===1?'compra':'compras'} · ${s.period==='hoy'?'Hoy':'Todo el evento'}</h2>
     ${orders.map(o=>`<button class="panel buy-recent" data-op="${o.id}"><span><strong>${esc(o.purchase.supplierName)}</strong>
       <small>${date(o.at)} · ${o.purchase.items.length} ${o.purchase.items.length===1?'producto':'productos'}</small></span>
-      <span><strong>${amount(scaled(o.purchase.total,2))}</strong><small>${cashName(o.purchase.payment)} ›</small></span></button>`).join('')||
+      <span><strong>${amount(scaled(o.purchase.total,2))}</strong><small>${cashName(o.purchase.payment)} ›</small>
+      ${o.purchase.payment==='CREDIT'?'<small>'+(debts.has(o.id)?'Pendiente '+amount(debts.get(o.id)):'Saldada')+'</small>':''}</span></button>`).join('')||
       '<div class="panel">Elegí un proveedor y registrá tu primera compra. El stock se actualiza al confirmar la recepción.</div>'}
   </div>`;
 }
@@ -56,7 +54,7 @@ export function openSupply({s,api,detail,reload},source,supplierId){
   const error=msg=>{if(active())find('.supply-error').textContent=msg};
   function review(record,back,duplicate=false){
     const {body,kind}=record;
-    const buy=kind==='buy',cash=body.payment==='CASH';
+    const buy=kind==='buy',cash=body.payment==='CASH',credit=body.payment==='CREDIT';
     const total=buy?body.items.reduce((sum,i)=>sum+subtotal(i),0n):0n;
     const vendor=s.w.drinks.suppliers.find(v=>v.supplierId===body.supplierId);
     const units=body.items.reduce((sum,i)=>sum+scaled(i.quantity,3),0n);
@@ -71,18 +69,22 @@ export function openSupply({s,api,detail,reload},source,supplierId){
         <small>${buy?n(i.quantity)+' × '+money(i.unitCost):'+'+n(i.quantity)+' ud.'}${retry?'':' · Stock '+n(p?.quantity||0)+' → '+n(Number(p?.quantity||0)+Number(i.quantity))}</small>
         </span>${buy?'<b>'+amount(subtotal(i))+'</b>':''}</div>`;
     }).join('');
-    const effect=cash?`Salida de ${amount(total)} · ${esc(account?.name)}`:buy?'Transferencia externa. El efectivo queda igual.':'La importación suma stock sin movimientos de caja.';
+    const effect=cash?`Salida de ${amount(total)} · ${esc(account?.name)}`:credit?
+      'Se suma a la cuenta del proveedor. La caja queda igual. '+dueLabel(body.dueDate):
+      buy?'Transferencia externa. El efectivo queda igual.':'La importación suma stock sin movimientos de caja.';
+    const owed=credit?scaled(supplierStatement(s.w,body.supplierId).balance):0n;
     show(retry?'Recuperar operación':buy?'Revisá la compra':'Revisá la importación',`
       ${retry?'<p>La respuesta quedó pendiente. Volvé a consultar con la misma referencia para evitar duplicados.</p>':''}
       <p><strong>${buy?esc(vendor?.name)+' · '+cashName(body.payment):'Altas · '+countNew+' / Reposiciones · '+(body.items.length-countNew)}</strong><br>
       ${body.items.length} ${body.items.length===1?'producto':'productos'} · +${n(Number(units)/1000)} ud.</p>
       <div class="supply-list">${lines}</div>
       <div class="supply-impact">${buy?'<strong>Total '+amount(total)+'</strong>':''}<span>${effect}</span>
+      ${credit&&!retry?changeRow('Deuda estimada',amount(owed),amount(owed+total)):''}
       ${cash&&account&&!retry?'<small>Saldo estimado '+money(account.balance)+' → '+money(Number(account.balance)-Number(total)/100)+'</small>':''}</div>
       ${low&&!retry?'<p class="supply-error">Efectivo insuficiente. Revisá la cantidad o el medio de pago.</p>':''}
       ${duplicate&&!retry?'<label class="repeat-import"><input type="checkbox" id="repeat-inbound"> Ya se importaron estas cantidades. Quiero sumarlas otra vez.</label>':''}
       <div class="inbound-actions">${!retry?'<button class="btn" id="adjust-supply">Volver</button>':''}
-      <button class="primary" id="apply-supply" ${!retry&&(low||duplicate)?'disabled':''}>${retry?'Recuperar confirmación':buy?'Confirmar compra':'Confirmar importación'}</button></div>`);
+      <button class="primary" id="apply-supply" ${!retry&&(low||duplicate)?'disabled':''}>${retry?'Recuperar confirmación':credit?'Confirmar recepción':buy?'Confirmar compra':'Confirmar importación'}</button></div>`);
     const btn=find('#apply-supply');
     if(!retry)find('#adjust-supply').onclick=back;
     if(duplicate&&!retry)find('#repeat-inbound').onchange=e=>{btn.disabled=!e.target.checked};
@@ -113,6 +115,7 @@ export function openSupply({s,api,detail,reload},source,supplierId){
           <p>${buy?esc(result.supplierName)+' · '+money(result.total):result.created+' productos nuevos'} · +${n(Number(units)/1000)} ud.</p>
           <div class="supply-impact">${effect}${balance?'<strong>Saldo tras la compra '+money(balance.after)+'</strong>':''}</div>
           <div class="inbound-actions">${op?'<button class="btn" data-op="'+esc(op.id)+'">Ver detalle</button>':'<p>Recargá para consultar el movimiento.</p>'}
+          ${credit?'<a class="btn" href="'+esc(accountLink(s,body.supplierId))+'">Ver cuenta corriente</a>':''}
           ${link(s,'inventario','Ver productos')}${cash?link(s,'caja','Ver caja'):''}</div>`);
       }catch(e){
         if(!active())return;
@@ -140,14 +143,16 @@ function purchase(s,supplierId,show,error,submit){
   const vendors=s.w.drinks.suppliers;
   const accounts=s.w.accounts.filter(a=>a.currency==='UYU');
   const items=new Map();
-  let payment='',accountId=accounts[0]?.id;
+  let payment='',accountId=accounts[0]?.id,dueDate='';
   const render=()=>{
     show('Nueva compra',`<p>Registrá solo productos que ya recibiste. Importes finales en UYU.</p>
       <label>Proveedor<select id="buy-vendor">${option('','Elegí un proveedor')}${vendors.map(v=>option(v.supplierId,v.name)).join('')}</select></label>
       <label>Buscar producto<input type="search" id="buy-search" autocomplete="off" placeholder="Nombre o código"></label>
       <div id="buy-results"></div>
       <div id="buy-items"></div>
-      <label>Medio de pago<select id="buy-payment">${option('','Elegí cómo pagaste')}${option('CASH','Efectivo')}${option('TRANSFER','Transferencia externa')}</select></label>
+      <label>Forma de pago<select id="buy-payment">${option('','Elegí una opción')}${option('CASH','Efectivo')}${option('TRANSFER','Transferencia externa')}${option('CREDIT','A crédito · Cuenta corriente')}</select></label>
+      <div id="buy-credit"><label>Vencimiento opcional<input type="date" id="buy-due" value="${esc(dueDate)}"></label>
+      <small>Confirmá al recibir la mercadería. El stock aumenta y el importe queda pendiente de pago.</small></div>
       <label id="buy-cash">Caja<select id="buy-account">${accounts.map(a=>option(a.id,a.name+' · '+money(a.balance))).join('')}</select></label>
       <div class="inbound-actions buy-total"><strong id="buy-total"></strong><button class="primary" id="buy-review">Revisar compra</button></div>`);
     const vendor=find('#buy-vendor'),method=find('#buy-payment'),account=find('#buy-account'),input=find('#buy-search');
@@ -167,6 +172,7 @@ function purchase(s,supplierId,show,error,submit){
       const valid=all.length&&all.every(i=>i.quantity&&i.unitCost&&subtotal(i)>0n);
       find('#buy-total').textContent=valid?'Total '+amount(all.reduce((sum,i)=>sum+subtotal(i),0n)):all.length?'Revisá cantidades y costos':'Sin productos';
       find('#buy-cash').hidden=payment!=='CASH';
+      find('#buy-credit').hidden=payment!=='CREDIT';
       find('#buy-review').disabled=!supplierId||!valid||!payment||(payment==='CASH'&&!accountId);
       error('');
     };
@@ -180,6 +186,7 @@ function purchase(s,supplierId,show,error,submit){
     };
     vendor.onchange=()=>{supplierId=vendor.value;input.value='';results();totals()};
     method.onchange=()=>{payment=method.value;totals()};
+    find('#buy-due').oninput=e=>{dueDate=e.target.value};
     account.onchange=()=>{accountId=account.value;totals()};
     input.oninput=results;
     find('#buy-results').onclick=e=>{
@@ -198,7 +205,8 @@ function purchase(s,supplierId,show,error,submit){
       const id=e.target.closest('[data-drop]')?.dataset.drop;
       if(id){items.delete(id);selection();}
     };
-    find('#buy-review').onclick=()=>submit({supplierId,payment,...(payment==='CASH'?{accountId}:{}),items:lines()},render);
+    find('#buy-review').onclick=()=>submit({supplierId,payment,...(payment==='CASH'?{accountId}:{}),
+      ...(payment==='CREDIT'&&dueDate?{dueDate}:{}),items:lines()},render);
     selection();
   };
   render();

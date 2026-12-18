@@ -2,6 +2,42 @@
 .drinks-test .drink-person>div:last-child{flex-wrap:wrap}
 .drinks-test .drink-person [data-buy],.drinks-test [data-load-products],.inbound-actions .primary{font-size:15px;min-height:44px;border-radius:10px;padding:10px 14px}
 .purchases{max-width:840px;margin:auto}
+.payables .balance-card{padding:18px 20px;border-radius:16px;color:#fff;background:linear-gradient(116deg,#084533,#006944);display:grid;gap:5px;overflow-wrap:anywhere}
+.payables .balance-card strong{font-size:clamp(23px,6.6vw,30px);line-height:1.3;letter-spacing:-.5px}
+.payables .balance-card small{font-size:14px;color:#e3fff0;opacity:1}
+.payables h2.supplier-name{font-size:22px;line-height:1.2}
+.payables .credit-line{display:grid;gap:5px;padding:15px;margin-bottom:10px}
+.payables .credit-line>div{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.payables .credit-line>div:last-child{margin-top:6px}
+.payables .credit-line>div:first-child strong{font-size:14px}
+.payables .paid-amount{color:#067241}
+.payables .late{color:#a02e20;opacity:1;font-weight:650}
+[data-theme=dark] .payables .paid-amount{color:#65eab0}
+[data-theme=dark] .payables .late{color:#ffb5a9}
+.payables button[data-settle],#account-detail button[data-settle]{min-height:44px;font-size:15px;padding:10px 14px;border-radius:10px}
+.payables .payment-recovery{border-radius:12px;background:#df9e192b;padding:14px;display:grid;gap:10px}
+.balance-change{padding:8px 0;border-top:1px solid #85948755}
+.balance-change>span{font-size:13px;margin-bottom:4px}
+.balance-change>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;font-variant-numeric:tabular-nums}
+.balance-change>div>*{max-width:100%;overflow-wrap:anywhere}
+.purchases a.buy-recent{text-decoration:none;color:inherit}
+.drinks-test .payables .linkbtn,.drinks-test .drink-person [data-statement]{padding:8px 10px;min-height:44px;color:inherit;border-radius:9px;background:var(--active);font-size:14px}
+#inbound .supply-impact span,#account-detail span{display:block}
+#detail:has(#account-detail){padding:16px;overflow-wrap:anywhere}
+#account-detail{margin-top:0}
+[data-theme=light] #detail:has(#account-detail){background:#fff;color:#15261c}
+[data-theme=light] #detail:has(#account-detail) :is(.btn,.linkbtn){background:#e5f3ea;color:#13492b;border-color:#bbd7c6}
+#inbound .supply-impact,#account-detail{overflow-wrap:anywhere}
+#inbound.settlement #debt-review{width:100%;font-size:16px}
+#inbound.settlement #settle-full{min-height:40px}
+#inbound #buy-due{appearance:none}
+@media(max-width:420px){
+ .payables .credit-line>div:first-child{display:grid;gap:5px}
+ .payables .credit-line>div:first-child b{font-size:18px}
+ .payables .balance-card{padding:14px}
+ .payables .buy-recent small{font-size:12px}
+ .payables .buy-recent{font-size:14px}
+}
 .purchases h2{font-size:17px;margin:20px 0 12px}
 .inbound-actions,.purchases .buy-overview,.purchases .buy-recent,.supply-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .inbound-actions{margin:12px 0}

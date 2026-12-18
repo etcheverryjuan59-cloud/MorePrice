@@ -1,11 +1,12 @@
 // Los datos proceden del mismo evento y filtro que la tabla visible.
 import {ledgerOperations,periodOps} from '../views.js';
+import {accountList,supplierStatement} from './payables.js';
 
 const localTime = new Intl.DateTimeFormat('es-UY', {
   timeZone:'America/Montevideo', dateStyle:'short', timeStyle:'medium'
 });
 const timestamp = op => localTime.format(new Date(op.at));
-const kinds = {SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos'};
+const kinds = {SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos', SUPPLIER_PAYMENT:'Pago a proveedor'};
 const methods = {CASH:'Efectivo', DEBIT:'Débito', CREDIT:'Crédito', QR:'QR', TRANSFER:'Transferencia', OTHER:'Otro'};
 // Excel conserva hasta 15 dígitos significativos. Guardar los importes mayores como texto exacto.
 function decimal(value){
@@ -37,13 +38,37 @@ export function buildReport(s, XLSX){
     return book;
   }
 
-  const ops=s.view==='compras'?periodOps(s).filter(o=>o.purchase):ledgerOperations(s);
   const common=['Fecha y hora (Uruguay)','Evento','Operación'];
   const base=o=>[timestamp(o),event.name,o.id];
+  if(s.view==='cuentas'){
+    const accounts=accountList(s);
+    add('Resumen',['Evento','Proveedor','Moneda','Compras a crédito','Pagos','Saldo pendiente','Vencimiento más antiguo','ID de proveedor'],
+      accounts.map(a=>[event.name,a.name,event.currency,decimal(a.charged),decimal(a.paid),decimal(a.balance),
+        a.debts.map(d=>d.operation.purchase.dueDate).filter(Boolean).sort()[0]||'',a.id]));
+    add('Movimientos',[...common,'Proveedor','Tipo','Responsable','Medio de pago','Moneda','Cargo','Pago','Saldo posterior','Vencimiento','ID de proveedor'],
+      accounts.flatMap(a=>a.entries.map(({operation:o,charge,payment,balance})=>[
+        ...base(o),a.name,o.purchase?'Compra a crédito':'Pago a proveedor',o.operator,
+        methods[(o.purchase||o.supplierPayment).payment],event.currency,
+        decimal(charge),decimal(payment),decimal(balance),o.purchase?.dueDate||'',a.id])));
+    add('Deudas',[...common,'Proveedor','Vencimiento','Responsable','Moneda','Importe','Pagado','Saldo pendiente','ID de proveedor'],
+      accounts.flatMap(a=>a.debts.map(({operation:o,paid,pending})=>[
+        ...base(o),a.name,o.purchase.dueDate||'',o.operator,event.currency,decimal(o.purchase.total),decimal(paid),decimal(pending),a.id])));
+    add('Aplicaciones',['Fecha y hora (Uruguay)','Evento','Operación de pago','Proveedor','Operación de compra','Medio de pago','Responsable','Moneda','Importe aplicado','ID de proveedor'],
+      accounts.flatMap(a=>a.entries.flatMap(({operation:o})=>(o.supplierPayment?.allocations??[]).map(item=>[
+        ...base(o),a.name,item.purchaseId,methods[o.supplierPayment.payment],o.operator,event.currency,decimal(item.amount),a.id]))));
+    return book;
+  }
+  const ops=s.view==='compras'?periodOps(s).filter(o=>o.purchase):ledgerOperations(s);
   if(s.view==='compras'){
-    add('Compras',[...common,'Proveedor','Responsable','Medio de pago','Moneda','Importe','Salida de efectivo'],
+    // El período filtra compras, pero el saldo es el actual e incluye todos los pagos.
+    const pending=new Map();
+    const suppliers=new Set(ops.filter(o=>o.purchase.payment==='CREDIT').map(o=>o.purchase.supplierId));
+    for(const id of suppliers){
+      for(const debt of supplierStatement(s.w,id).debts)pending.set(debt.operation.id,debt.pending);
+    }
+    add('Compras',[...common,'Proveedor','Responsable','Medio de pago','Moneda','Importe','Salida de efectivo','Vencimiento','Saldo pendiente'],
       ops.map(o=>[...base(o),o.purchase.supplierName,o.operator,methods[o.purchase.payment],event.currency,
-        decimal(o.purchase.total),o.purchase.payment==='CASH'?decimal(o.purchase.total):0]));
+        decimal(o.purchase.total),o.purchase.payment==='CASH'?decimal(o.purchase.total):0,o.purchase.dueDate||'',decimal(pending.get(o.id)??0)]));
     add('Productos',[...common,'Proveedor','Producto','Cantidad','Costo unitario','Importe'],ops.flatMap(o=>
       o.purchase.items.map(i=>[...base(o),o.purchase.supplierName,o.stock.find(m=>m.id===i.productId)?.name,
         decimal(i.quantity),decimal(i.unitCost),decimal(i.total)])));
@@ -96,7 +121,8 @@ async function workbookLibrary(){
 export async function downloadReport(s){
   const XLSX=await workbookLibrary();
   const book=buildReport(s,XLSX);
-  const period=s.view==='inventario'?'actual':s.view==='caja'&&s.filter==='saldo'?'saldo':s.period==='hoy'?'hoy':'evento';
+  const period=['inventario','cuentas'].includes(s.view)?'actual':s.view==='caja'&&s.filter==='saldo'?'saldo':s.period==='hoy'?'hoy':'evento';
   const eventName=s.w.event.name.replace(/[^\p{L}\p{N}-]+/gu,'_').slice(0,48);
-  XLSX.writeFile(book,'Tuki_'+eventName+'_'+book.SheetNames[0]+'_'+period+'.xlsx',{compression:true});
+  const label=s.view==='cuentas'?'Cuentas_corrientes':book.SheetNames[0];
+  XLSX.writeFile(book,'Tuki_'+eventName+'_'+label+'_'+period+'.xlsx',{compression:true});
 }

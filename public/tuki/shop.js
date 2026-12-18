@@ -2,6 +2,7 @@
 import './drinks.js';
 import './drink-art.js';
 import {esc,href,money,n} from '../views.js';
+import {supplierStatement} from './payables.js';
 
 const data=globalThis.TukiBebidas;
 const bySku=new Map(data.products.map((p,i)=>[p.sku,{...p,order:i}]));
@@ -18,6 +19,7 @@ export function imageFor(p,compact=false){
 export function prepare(s,url){
   if(!s.w.drinks)return;
   const w=s.w;
+  s.supplierId=s.view==='cuentas'?url.searchParams.get('cuenta')||'':'';
   s.canSupply=w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
   for(const p of w.products){
     p.sample=bySku.get(p.sku)||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
@@ -76,7 +78,9 @@ export function directories(s){
     return `<article class="panel drink-person">${badge}<h2>${esc(row.name)}</h2>
       <p>${esc(clients?label:row.contact)} · ${esc(row.city)}</p><p>${esc(row.email)}</p>
       ${!clients&&label?'<small>Reparto · '+esc(label)+'</small>':''}
-      <strong>${caption}</strong><div>${action}${detail}</div></article>`;
+      <strong>${caption}</strong>
+      ${clients?'':'<button class="linkbtn" data-statement="'+esc(row.supplierId)+'">Cuenta corriente · '+money(supplierStatement(s.w,row.supplierId).balance)+'</button>'}
+      <div>${action}${detail}</div></article>`;
   }).filter(Boolean);
   const title=clients?'clientes':'proveedores';
   return `<div class="drink-directory"><input type="search" id="drink-search" aria-label="Buscar ${title}" placeholder="${clients?'Buscar por nombre, correo o ciudad':'Buscar por proveedor, bebida o ciudad'}" value="${esc(s.shop.search)}">

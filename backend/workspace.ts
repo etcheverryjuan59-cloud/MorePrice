@@ -6,6 +6,7 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
     SELECT o.id, o.type, o.status, o.effective_at AS at, o.reason, o.source,
            CASE WHEN o.notes ~ '^TB-CLI-[0-9]{3}$' THEN o.notes END AS "testCustomer",
            CASE WHEN o.type='PURCHASE' AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS purchase,
+           CASE WHEN o.type='SUPPLIER_PAYMENT' AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS "supplierPayment",
            u.display_name AS operator, s.id AS "saleId", s.total, s.currency,
            coalesce(lines.items,'[]') AS items, coalesce(paid.items,'[]') AS payments,
            coalesce(stock.items,'[]') AS stock, coalesce(cash.items,'[]') AS cash
