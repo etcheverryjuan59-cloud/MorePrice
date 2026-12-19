@@ -3,6 +3,58 @@
 Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
 anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
 
+## Claude · Retomar Tuki desde aquí
+
+**Entrega del 18/12/2026, hora de Uruguay.** Esta sección reemplaza las prioridades de las entradas anteriores. El proyecto More Price ahora se llama Tuki. El repositorio conserva su nombre. Juan pidió transferir el trabajo a Claude para que continúe desde la última versión de Caja.
+
+**Próxima tarea solicitada por Juan**
+
+> Continuá con las devoluciones y anulaciones de ventas, totales y parciales, que se actualicen el stock y la caja sin modificar los turnos cerrados. Agregá el comprobante en PDF, verificá todo y pasame el enlace para probarlo.
+
+**Pendiente de implementación.** Antes de esta transferencia solo se consultó el estado del proyecto. No hay una API, interfaz, migración, comprobante ni pruebas nuevas de devoluciones en esta entrega. El último Preview verificado llega hasta caja por turno. Codex deja libre el código para Claude.
+
+### Punto de partida en GitHub
+
+1. Abrí la rama [`codex/tuki-prelanzamiento`](https://github.com/etcheverryjuan59-cloud/MorePrice/tree/codex/tuki-prelanzamiento). Leé `CLAUDE.md`, `AGENTS.md` y los documentos que indican. La punta antes de este traspaso era `fe6d58a`, con código de Caja en `9d828ab`. `main` estaba en `35e3a4a` y carece de esta cadena de cambios. La rama de Tuki estaba limpia y sincronizada.
+2. Creá una rama propia, por ejemplo `claude/tuki-devoluciones`, desde la punta de la rama de Tuki que incluye este documento. Con Git local y el árbol limpio se puede usar `git fetch origin --tags`, `git switch -c claude/tuki-devoluciones origin/codex/tuki-prelanzamiento` y `git merge-base --is-ancestor 9d828ab HEAD`. En GitHub seleccioná explícitamente la rama de origen al crear la nueva.
+3. Reservá acá los archivos que vayas a tocar. Publicá los commits con las pruebas y actualizá este registro. Indicá la dependencia de la rama Tuki al abrir la revisión. Juan revisa antes de integrar en `main`. Mantener producción intacta.
+
+### Qué está disponible
+
+| Cambio | Código y evidencia | Estado |
+|---|---|---|
+| Importaciones, exportaciones, POS con IVA, pedido móvil editable, ticket térmico de 80 mm | `5280f2d`, `1fac66f`, `35c35bf` | Verificado local y pruebas en Preview según el registro inferior |
+| Bebidas, proveedores, clientes y reposición con datos de prueba | `e40c90a`, `b3ea8b2` | La barra usa datos simulados y operaciones persistentes |
+| Compras y altas de productos conectadas al inventario y al efectivo | `e25c4ad`, `310bb59` | Verificado local y en Preview |
+| Compras a crédito, cuenta corriente, pagos parciales y transferencias | `058b6be`, `f72d316` | Verificado local y en Preview |
+| Turnos, ingresos, retiros, arqueo, diferencias, historial, Excel y cierre A4 | `9d828ab`, `fe6d58a` | Verificado local y en Preview. Ver cifras y límites en la sección «18/12/2026 · Caja por turno en Tuki» |
+
+**Última foto de prueba**, sujeta a cambios. Preview protegido `more-price-g81k2f87p-armhel-ferreteria.vercel.app`, ruta `/app?prueba=1&bebidas=1&vista=caja`. Turno cerrado, UYU 2.743, diferencia cero, Coca-Cola 600 ml 55 unidades, Sprite 600 ml 18 y deuda previa de UYU 100. Consultá el estado actual antes de probar. Usá ventas nuevas identificables. Preservá la deuda y los cierres anteriores. El enlace privado se entregó en el chat y vence el 25/12/2026 a las 23:28 de Uruguay. El dominio por sí solo está protegido por Vercel. Nunca guardar el enlace con su clave en Git.
+
+### Recorrido técnico para las devoluciones
+
+**Revisado estáticamente.** Estas son recomendaciones de implementación para la tarea pendiente.
+
+- Trabajá sobre el panel conectado de `/app`, evento de prueba `TUKI-BEBIDAS-V1`. La demo en memoria sirve como referencia visual. Preservá el acceso simple de prelanzamiento, el tema por usuario, la vista horizontal y el pedido inferior en móvil vertical. El operador compartido de Preview limita la identificación individual.
+- **Entrada y permisos.** Seguí `backend/auth-http.ts`, `sales-http.ts`, `cash-sale.ts` y `cash-shifts.ts`. Propuesta de ruta `POST /events/:eventId/sales/:saleId/refunds` con clave de idempotencia, tipo de corrección, motivo obligatorio, cuenta, turno vigente e ítems. Validá actor, evento activo, pertenencia, rol y turno en servidor. Respetá los límites actuales del operador de prueba y denegá al lector.
+- **Historial inmutable.** Registrá una operación compensatoria nueva vinculada a la venta. En `database/more_price_schema_v0.1.sql` existe `operations.reverses_operation_id` con referencia del mismo evento. Apunta al ID de la operación, distinto de `sales.id`. Conservar la venta, el pago y los movimientos originales permite reconstruir el cierre anterior. Diferenciá anulación y devolución, total y parcial. Mostrá el estado acumulado y cuánto queda por devolver. Si se necesita ampliar el esquema, documentar la propuesta y seguir las reglas de migración del repo.
+- **Cantidades y dinero.** `backend/workspace.ts` expone `items[].id` como ID de producto. Si necesitás el ID de línea, agregá `sale_items.id` en otro campo. Usá el precio y total históricos. En `cash-sale.ts` las cantidades tienen tres decimales y los importes cuatro. Calculá por acumulado y asigná el residuo al último reintegro para que la suma nunca supere la línea. Validá duplicados y cantidades ya corregidas, incluso si se combinan ambos tipos. Para una anulación, revertí el stock de la cantidad anulada. Para mercadería devuelta en mal estado, proponé un destino explícito y trazable que evite reincorporarla al stock vendible.
+- **Atomicidad.** Recuperá reintentos idénticos sin volver a afectar saldos. Revisá `lockCashRequest`, `assertCashShift` y el patrón de `backend/purchases.ts`. Serializá las correcciones de una misma venta, bloqueá los productos en orden estable y después la cuenta. Validá el turno abierto del cajero tras el bloqueo de caja, aunque la venta sea de otro turno ya cerrado. Sin turno o efectivo suficiente, rechazar toda la operación. Grabar stock, salida de efectivo, versiones, auditoría y comprobante recuperable en la misma transacción. No reabrir ni recalcular el turno de origen.
+- **Consultas y pantalla.** Revisá `backend/catalog-http.ts`, `backend/workspace.ts`, `public/app.js`, `public/views.js` y `public/tuki/{reports,shift-ledger,cash-shifts,shift-pdf}.js`. Desde Ventas y el detalle, permitir elegir productos, cantidades y motivo, revisar impacto antes de confirmar y recuperar una respuesta perdida. Mostrar ventas brutas, reintegros y neto sin restar dos veces. Separar reintegros de retiros manuales en el turno actual. Los cierres usan la secuencia contable por cuenta. Conservar esa delimitación.
+- **Comprobante.** Reutilizá `public/tuki/ticket.js` y el jsPDF local para un PDF de 80 mm descargable y reimprimible con referencia a la venta y a la corrección, fecha de Uruguay, operador, tipo, motivo, líneas, total reintegrado y destino del stock. Conservar el ticket original y la indicación de comprobante demostrativo sin valor fiscal.
+
+### Verificación y entrega esperadas
+
+**Punto de control anterior.** TypeScript y 24 de 24 pruebas pasaron en el equipo local para la versión de turnos. La transferencia solo modifica documentación. El clúster de QA quedó detenido después de las pruebas. Los resultados anteriores no certifican las devoluciones.
+
+1. Usá Node 24, PostgreSQL 18 y Edge con Playwright. En el equipo de Juan existe un entorno de QA aislado en `%LOCALAPPDATA%\more-price-qa`, con `use-qa.ps1`. Verificá primero que el clúster local de pruebas esté activo. `tests/verify-tuki.mjs` exige `127.0.0.1:55439`, base `more_price_test`, sin variables de Vercel. El repo incluye migraciones hasta v0.7. El arranque histórico hasta v0.4 por sí solo no reproduce el entorno actual.
+2. Ejecutá desde la raíz `node node_modules/typescript/bin/tsc -p backend/tsconfig.json --noEmit` y `node tests/verify-tuki.mjs`. Agregá las nuevas pruebas al ejecutor. Tomá como modelos `tests/verify-shift-api.mjs`, `tests/verify-shift-ui.mjs` y `tests/verify-shift-pdf.mjs`. Revisá las limitaciones declaradas en `database/verificacion_conciliacion.sql` respecto a reversos.
+3. Caso mínimo propuesto para QA aislada con precio de UYU 110 y stock 10. Abrir A con UYU 1.000, vender tres unidades y cerrar A en UYU 1.330 con stock 7. Guardar el detalle del cierre. Abrir B con UYU 1.330, devolver una unidad apta y comprobar UYU 1.220 y stock 8. Corregir las dos restantes y verificar UYU 1.000 y stock 10. Releer el cierre A y su PDF, comparar importes y movimientos originales. Probar también ambos tipos totales y parciales por separado, reimpresión y Excel sin mutaciones.
+4. Cubrí reintegro excesivo, doble toque, reintento tras corte, claves distintas concurrentes, carrera con cierre, otra cuenta o evento, permisos, caja cerrada o insuficiente, redondeo y cambio de precio. Verificá móvil a 320 y 390 px, horizontal y ambos temas. Si Claude carece del entorno, entregar pruebas reproducibles y marcar qué quedó **pendiente de verificación local**.
+5. Tras verificar, desplegá solo a Preview del proyecto `more-price` del equipo `armhel-ferreteria`. Las variables `TUKI_PREVIEW_TRIAL_EVENT` y `TUKI_SHIFT_EVENT` deben apuntar al mismo evento de bebidas. Evitá versiones anteriores sin control de turno. Verificá que la nueva URL privada funcione desde una sesión limpia sin cuenta de Vercel. La ruta directa ya probada es Caja. Si se agrega un acceso directo a Ventas, revisá el selector inicial en `public/app.js`. Entregá a Juan en privado el enlace, vencimiento, ejemplo de PDF y resultados. No subir credenciales, enlaces privados ni archivos de entorno.
+
+**Después de esta tarea**, Juan recibió como propuestas permisos por usuario, rentabilidad, mermas e inventario, cuentas de clientes, indicadores y comparación de eventos. La prioridad confirmada son las devoluciones y anulaciones.
+
 ## Estado de referencia
 
 | Dato | Valor |
@@ -36,20 +88,21 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-19 | Codex | `codex/tuki-prelanzamiento` | Transferencia a Claude sobre `fe6d58a`. Caja terminada, devoluciones y anulaciones pendientes | Revisado estáticamente. Documentación |
 | 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes, importación, IVA, móvil, demo y recuperación de operaciones | Verificado local, 13 de 13 pruebas en serie |
 | 2026-11-27 | Codex | `main` | Consolidación en GitHub, directriz de continuidad, versiones `v0.1.x` | Verificado local (según PROJECT_STATE.md) |
 | 2026-11-28 | Claude | `claude/coordinacion-codex` | Protocolo de coordinación, HANDOFF.md y CLAUDE.md. Solo documentación | Revisado estáticamente |
 
 ## Ramas y trabajo en curso
 
-Codex · Caja por turno sobre f72d316 en `codex/tuki-prelanzamiento`. Ver implementación, pruebas y límites al final del registro.
+Codex · Transferencia completada sobre `fe6d58a`. Sin archivos reservados. Para retomar, leer la sección de Claude al inicio.
 
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.
 
 | Rama | Agente | Archivos en edición | Estado |
 |---|---|---|---|
-| `codex/tuki-prelanzamiento` | Codex | `backend/catalog*-http.ts`, `backend/verify-*.mjs`, `public/tuki/`, `public/{app.js,views.js,ui.css,import.js}`, `tests/verify-*.mjs`, `.vercelignore`, `docs/HANDOFF.md` | 17/12. Revisión sobre 5280f2d verificada localmente. Pendiente de revisión del titular antes de integrar. |
+| `codex/tuki-prelanzamiento` | Codex | Sin edición activa | Base para Claude con turnos verificados en `9d828ab`. Pendiente de revisión de Juan antes de integrar. |
 | `claude/coordinacion-codex` | Claude | `docs/HANDOFF.md`, `AGENTS.md`, `CLAUDE.md` | Pull request abierto |
 
 ## Cómo iniciar el proyecto
