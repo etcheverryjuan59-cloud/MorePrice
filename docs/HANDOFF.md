@@ -42,6 +42,8 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 ## Ramas y trabajo en curso
 
+Codex · Caja por turno sobre f72d316 en `codex/tuki-prelanzamiento`. Ver implementación, pruebas y límites al final del registro.
+
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.
 
@@ -428,3 +430,15 @@ En Cuentas corrientes se consultan saldos, vencimientos y movimientos por provee
 **Verificado local**. TypeScript y 21 de 21 pruebas aprobadas. Se cubrieron permisos, vencimientos, pagos simultáneos sobre una misma compra, saldo insuficiente, asignaciones por antigüedad y a una compra específica, auditoría, Excel y recuperación tras perder la respuesta del servidor. En pantalla de 390 y 320 px se comprobó un crédito de UYU 252 por cuatro Coca-Cola, pago de UYU 100 en efectivo y transferencias por UYU 52 y 100. La deuda llegó a cero y el stock se mantuvo en 70 después de la recepción. También se revisó el tema oscuro.
 
 **Verificado en Preview sobre `058b6be`** en `more-price-qifhn9cx5-armhel-ferreteria.vercel.app`. La recepción a crédito de cuatro Coca-Cola de 600 ml a UYU 63 en Distribuidora del Plata pasó el stock de 51 a 55 y mantuvo la caja en UYU 2.859. El pago de UYU 100 en efectivo redujo la deuda de UYU 252 a UYU 152 y la caja a UYU 2.759. El registro de una transferencia de UYU 52 redujo la deuda a UYU 100. El stock se conservó en 55 al pagar. Se dejó la compra con vencimiento 25/12/2026 y ese remanente para practicar. Otra sesión verificó el enlace, el saldo, el Excel, el detalle y la cancelación de una revisión de pago sin guardar nuevos movimientos. Se usó emulación móvil de Edge. Los enlaces privados no se almacenan en el repositorio.
+
+## 18/12/2026 · Caja por turno en Tuki
+
+Implementado en `codex/tuki-prelanzamiento` desde `f72d316` para el evento de bebidas. En el despliegue de prueba se habilitan `TUKI_SHIFT_EVENT` y `TUKI_PREVIEW_TRIAL_EVENT` para el mismo evento. Se reutilizan las operaciones, los movimientos, los estados y la auditoría existentes. No se modificó el esquema ni producción.
+
+- En Caja se abre un turno por cuenta de efectivo en UYU. El fondo indica todo el dinero presente. Si coincide con el saldo previo no se suma otra vez. Ingresos y retiros requieren motivo y no se permite saldo negativo.
+- Para ventas, compras y pagos en efectivo se comprueba el turno del operador dentro de la transacción, después del bloqueo de caja. Las recepciones a crédito afectan al inventario y al saldo del proveedor. La transferencia no afecta al efectivo. El turno corresponde al usuario de Tuki. En la prueba, los dispositivos comparten un operador.
+- En Arqueo y cierre se ingresa el total o se cuentan billetes y monedas. Si el importe difiere del esperado, se exige motivo antes de llevar el saldo al importe contado. El cierre es definitivo. El próximo turno puede tomar ese nuevo saldo.
+- El informe se reconstruye por secuencia contable y verifica saldos, incluso si el turno atraviesa medianoche o un límite no produjo movimiento. Los PDF A4 incluyen el desglose y espacios para firmas. El historial completo mantiene la descarga en Excel.
+- Activación limitada al nuevo Preview. Los despliegues anteriores que usan el mismo evento carecen de este control. Usar exclusivamente la nueva URL para las pruebas. Antes del lanzamiento se debe unificar el control para todos los accesos y separar la identidad de cada cajero.
+
+**Verificado local**. TypeScript y 24 de 24 pruebas aprobadas con `node tests/verify-tuki.mjs`. Se comprobaron permisos, versiones, reintentos, pérdida de la respuesta de apertura, apertura y cierre concurrentes, venta frente a cierre, faltantes, sobrantes, fondo y rechazos por efectivo insuficiente. El recorrido con Edge verificó ingreso, retiro, venta, compra al contado, compra a crédito y pago específico, arqueo, cierre, descarga y recuperación del PDF e historial en Excel. Con caja cerrada se bloqueó el cobro. Se probaron tamaños de 320, 390 y 844 px y ambos temas. El PDF se verificó con y sin movimientos y en un caso de nueve páginas. Sin prueba en impresora ni teléfono físico.

@@ -1,5 +1,6 @@
 import {date,esc,href,money} from '../views.js';
 import {amount,scaled,simple} from './supply-money.js';
+import {shiftBody,shiftWarning} from './shift-ledger.js';
 import {accountList,supplierStatement} from './payables.js';
 
 const reference=id=>'#'+id.slice(-8).toUpperCase();
@@ -119,6 +120,7 @@ export function openPayment({s,api,detail,reload},supplierId,purchaseId=''){
       <label id="debt-box">Caja<select id="debt-account">${accounts.map(a=>`<option value="${a.id}">${esc(a.name)} · ${money(a.balance)}</option>`).join('')}</select></label>
       <p id="debt-error" class="supply-error" role="alert"></p>
       <p id="debt-hint"></p>
+      <div id="debt-shift"></div>
       <button class="primary" id="debt-review">Revisar pago</button>`);
     const field=find('#debt-amount'),how=find('#debt-method'),box=find('#debt-account'),review=find('#debt-review');
     how.value=payment;box.value=accountId||'';
@@ -132,14 +134,16 @@ export function openPayment({s,api,detail,reload},supplierId,purchaseId=''){
         cash&&(!account||scaled(account.balance,4)<cents*100n)?'No hay suficiente efectivo en la caja elegida.':'';
       find('#debt-error').textContent=error;
       find('#debt-hint').textContent=payment==='TRANSFER'?'Registrá una transferencia que ya realizaste. Tuki no envía dinero.':'El pago no cambia el stock.';
-      review.disabled=!valid||!payment||!!error;
+      const warning=cash?shiftWarning(s,accountId):'';
+      find('#debt-shift').innerHTML=warning;
+      review.disabled=!!warning||!valid||!payment||!!error;
     };
     field.oninput=how.onchange=box.onchange=update;
     find('#settle-full').onclick=()=>{field.value=limit.replace('.',',');update()};
     review.onclick=()=>{
       update();
       if(review.disabled)return;
-      const body={supplierId,payment,amount:simple(input,2),...(purchaseId?{purchaseId}:{}),...(payment==='CASH'?{accountId}:{})};
+      const body={supplierId,payment,amount:simple(input,2),...(purchaseId?{purchaseId}:{}),...(payment==='CASH'?{accountId,...shiftBody(s.w,accountId)}:{})};
       confirm({key:crypto.randomUUID(),body},false);
     };
     update();

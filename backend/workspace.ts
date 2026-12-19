@@ -4,6 +4,9 @@ import type { DatabaseClient } from './cash-sale.ts';
 export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: string) {
   const { rows: operations } = await db.query(`
     SELECT o.id, o.type, o.status, o.effective_at AS at, o.reason, o.source,
+           o.user_id=$2 AS mine,
+           CASE WHEN o.type IN ('CASH_OPEN','CASH_CLOSE','CASH_IN','CASH_OUT')
+             AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS shift,
            CASE WHEN o.notes ~ '^TB-CLI-[0-9]{3}$' THEN o.notes END AS "testCustomer",
            CASE WHEN o.type='PURCHASE' AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS purchase,
            CASE WHEN o.type='SUPPLIER_PAYMENT' AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS "supplierPayment",
@@ -34,7 +37,7 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
         'sequence',m.sequence::text) ORDER BY m.sequence,m.id) items
       FROM more_price.financial_movements m JOIN more_price.accounts a ON a.id=m.account_id WHERE m.operation_id=o.id
     ) cash ON true
-    WHERE o.event_id=$1 AND o.status='CONFIRMED' ORDER BY o.effective_at DESC,o.id DESC`, [eventId]);
+    WHERE o.event_id=$1 AND o.status='CONFIRMED' ORDER BY o.effective_at DESC,o.id DESC`, [eventId,actor]);
   const {rows:[identity]} = await db.query(`SELECT u.display_name AS name, e.code='TUKI-BEBIDAS-V1' AS "drinksTest",
     EXISTS(SELECT 1 FROM more_price.platform_admins WHERE user_id=u.id) AS "platformAdmin"
     FROM more_price.users u JOIN more_price.events e ON e.id=$2 WHERE u.id=$1`,[actor,eventId]);
@@ -51,7 +54,7 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
       FROM more_price.suppliers WHERE notes=$1 AND email LIKE '%@proveedores.example.invalid'
       AND status='ACTIVE' ORDER BY name`,scope);
     const trial = process.env.VERCEL_ENV==='preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT===eventId;
-    return {operations,identity,members,drinks:{customers,suppliers,trial}};
+    return {operations,identity,members,drinks:{customers,suppliers,trial,shifts:process.env.TUKI_SHIFT_EVENT===eventId}};
   }
   return {operations,identity,members};
 }

@@ -55,15 +55,18 @@ export function createSupplierPaymentHandler(options: SupplierHandlerOptions) {
     const supplier = uuid(supplierId);
     const purchase = purchaseId === undefined ? null : uuid(purchaseId);
     const account = typeof accountId === 'string' ? uuid(accountId) : null;
+    if (body.shiftId!==undefined && (payment!=='CASH'||typeof body.shiftId!=='string')) throw new SaleError(400,'Turno inválido');
+    const shiftId=body.shiftId===undefined?undefined:uuid(body.shiftId);
     if (typeof amount !== 'string') throw new SaleError(400, 'Indicá el importe del pago');
     const cents = units(amount, 2);
     if (!cents || cents >= moneyLimit) throw new SaleError(400, 'El importe del pago está fuera de rango');
     const value = decimal(cents, 2);
     const fingerprint = createHash('sha256').update(JSON.stringify([
       'supplier-payment-v1', event, actor, supplier, purchase, payment, account, value,
+      ...(shiftId ? [{shiftId}] : []),
     ])).digest();
     return {
-      type: 'SUPPLIER_PAYMENT', supplierId: supplier, payment, accountId: account, amount: value, fingerprint,
+      type: 'SUPPLIER_PAYMENT', supplierId: supplier, payment, accountId: account, amount: value, fingerprint,shiftId,
       allocate: db => allocate(db, event, supplier, purchase, cents),
     };
   });

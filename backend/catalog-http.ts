@@ -38,7 +38,7 @@ async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, u
     ORDER BY p.name, ep.product_id`, args);
   for (const p of products.rows) if (typeof p.sku === 'string') p.sku = visibleSku(String(event.id),p.sku);
   const accounts = await db.query(`
-    SELECT a.id, a.name, a.currency, f.balance
+    SELECT a.id, a.name, a.currency, f.balance, f.version::text AS version
     FROM more_price.accounts a JOIN more_price.financial_states f ON f.account_id = a.id
     WHERE a.event_id = $1 AND a.type = 'CASH' AND a.status = 'ACTIVE'
     ORDER BY a.name, a.id`, args);
@@ -156,7 +156,7 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
         if (!event) throw new SaleError(403, 'Sin acceso a este evento');
         const result = match[2] !== 'ledger' ? await loadCatalog(db, event, actor, match[2] === 'catalog')
           : await loadLedger(db, match[1], productId, accountId);
-        if (match[2] === 'workspace') Object.assign(result, await loadWorkspace(db, match[1], actor));
+        if (match[2] === 'workspace') Object.assign(result, await loadWorkspace(db, String(event.id), actor));
         await db.query('COMMIT');
         inTransaction = false;
         reply(200, result);

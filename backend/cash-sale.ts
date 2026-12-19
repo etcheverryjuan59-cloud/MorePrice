@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { assertCashShift, lockCashRequest } from './cash-shifts.ts';
 
 export interface DatabaseClient {
   query(sql: string, parameters?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -10,6 +11,7 @@ export interface DatabasePool {
 }
 
 export interface CashSale {
+  shiftId?: string;
   testCustomer?: string;
   eventId: string;
   idempotencyKey: string;
@@ -51,6 +53,7 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
   const event = uuid(request.eventId);
   const actor = uuid(actorId);
   const account = uuid(request.accountId);
+  const shiftId = request.shiftId===undefined ? undefined : uuid(request.shiftId);
   const key = request.idempotencyKey;
   const testCustomer = request.testCustomer;
   if (testCustomer !== undefined && (typeof testCustomer !== 'string' || !/^TB-CLI-[0-9]{3}$/.test(testCustomer))) {
@@ -79,6 +82,7 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
     'cash-sale-v1', event, actor, account, currency, decimal(amount, 4),
     items.map(({ id, quantity }) => [id, decimal(quantity, 3)]),
     ...(testCustomer ? [testCustomer] : []),
+    ...(shiftId ? [{shiftId}] : []),
   ])).digest();
 
   const client = await pool.connect();
@@ -94,6 +98,7 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
         AND eu.role IN ('ADMIN', 'OPERATOR') AND u.status = 'ACTIVE'
       FOR SHARE OF eu, u, e`, [event, actor]);
     if (!permission.rows.length) throw new SaleError(403, 'Usuario sin permiso de venta');
+    await lockCashRequest(client, event, key);
     // Los contactos del catálogo de simulación se identifican solo dentro de su evento.
     if (testCustomer) {
       const allowed = await query(`
@@ -159,6 +164,7 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
         AND a.status = 'ACTIVE' AND a.currency = $3
       FOR UPDATE OF s FOR SHARE OF a`, [event, account, currency]);
     if (!cash) throw new SaleError(409, 'Caja sin estado o moneda compatible');
+    await assertCashShift(client,event,account,actor,shiftId);
 
     const totalText = decimal(total, 4);
     const { rows: [sale] } = await query(`

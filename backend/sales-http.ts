@@ -58,7 +58,8 @@ async function readSale(request: IncomingMessage, eventId: string, idempotencyKe
     return { productId: item.productId, quantity: item.quantity };
   });
   if (body.testCustomer !== undefined && typeof body.testCustomer !== 'string') throw new SaleError(400,'Cliente inválido');
-  return { eventId, idempotencyKey, accountId: body.accountId, amount: body.amount, testCustomer:body.testCustomer,
+  if (body.shiftId !== undefined && typeof body.shiftId !== 'string') throw new SaleError(400,'Turno inválido');
+  return { eventId, idempotencyKey, accountId: body.accountId, amount: body.amount, testCustomer:body.testCustomer,shiftId:body.shiftId,
     currency: body.currency, items };
 }
 

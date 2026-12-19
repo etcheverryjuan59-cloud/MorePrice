@@ -2,19 +2,20 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SaleError, decimal, units, uuid, type DatabaseClient, type DatabasePool } from './cash-sale.ts';
 import { readBody, reply } from './http-json.ts';
+import { assertCashShift, lockCashRequest } from './cash-shifts.ts';
 
 // La caja admite numeric(18,4). Los importes de compra se calculan en centésimos.
 export const moneyLimit = 10n ** 16n;
 
 type Purchase = {
   type: 'PURCHASE'; supplierId: string; payment: 'CASH' | 'TRANSFER' | 'CREDIT'; accountId: string | null;
-  dueDate?: string; total: string; fingerprint: Buffer;
+  shiftId?: string; dueDate?: string; total: string; fingerprint: Buffer;
   items: { productId: string; quantity: string; unitCost: string; total: string }[];
 };
 
 type SupplierPayment = {
   type: 'SUPPLIER_PAYMENT'; supplierId: string; payment: 'CASH' | 'TRANSFER'; accountId: string | null;
-  amount: string; fingerprint: Buffer;
+  shiftId?: string; amount: string; fingerprint: Buffer;
   allocate(db: DatabaseClient): Promise<{
     balanceBefore: string; balanceAfter: string; allocations: { purchaseId: string; amount: string }[];
   }>;
@@ -59,11 +60,14 @@ function purchaseData(event: string, actor: string, body: Record<string, unknown
   lines.sort((a, b) => a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0);
   const supplier = uuid(supplierId);
   const account = typeof accountId === 'string' ? uuid(accountId) : null;
+  if (body.shiftId!==undefined && (payment!=='CASH' || typeof body.shiftId!=='string')) throw new SaleError(400,'Turno inválido');
+  const shiftId = body.shiftId===undefined ? undefined : uuid(body.shiftId);
   // No agregar valores nulos a la huella de compras anteriores.
   const fingerprint = createHash('sha256').update(JSON.stringify([
     'purchase-v1', event, actor, supplier, payment, account, lines, ...(dueDate ? [dueDate] : []),
+    ...(shiftId ? [{shiftId}] : []),
   ])).digest();
-  return { type: 'PURCHASE', supplierId: supplier, payment, accountId: account, dueDate, fingerprint,
+  return { type: 'PURCHASE', supplierId: supplier, payment, accountId: account, dueDate, fingerprint,shiftId,
     items: lines, total: decimal(total, 2) };
 }
 
@@ -112,7 +116,7 @@ export async function receiveInventory(
 }
 
 async function payCash(
-  db: DatabaseClient, event: string, actor: string, operationId: string, accountId: string, total: string, reason: string,
+  db: DatabaseClient, event: string, actor: string, operationId: string, accountId: string, total: string, reason: string,shiftId?:string,
 ) {
   const {rows: [cash]} = await db.query(`
     SELECT s.balance,s.version,s.last_movement_id FROM more_price.financial_states s
@@ -120,6 +124,7 @@ async function payCash(
     WHERE s.event_id=$1 AND s.account_id=$2 AND a.status='ACTIVE' AND a.type='CASH' AND a.currency='UYU'
     FOR UPDATE OF s FOR SHARE OF a`, [event, accountId]);
   if (!cash) throw new SaleError(409, 'La caja no está disponible para este evento en UYU');
+  await assertCashShift(db,event,accountId,actor,shiftId);
   if (String(cash.balance).startsWith('-') || units(String(cash.balance), 4) < units(total, 4)) {
     throw new SaleError(409, 'Saldo insuficiente en caja para realizar el pago');
   }
@@ -162,6 +167,7 @@ async function confirmOperation(
         AND (eu.role='ADMIN' OR ($3::boolean AND eu.role='OPERATOR'))
       FOR SHARE OF eu,u,e`, [event, actor, trial]);
     if (!permission) throw new SaleError(403, 'No tenés permiso para operar con proveedores en este evento');
+    await lockCashRequest(db, event, key);
 
     // Este bloqueo serializa compras y pagos del mismo proveedor. En READ COMMITTED las
     // consultas posteriores ven el saldo ya confirmado por quien tuvo el bloqueo antes.
@@ -206,7 +212,7 @@ async function confirmOperation(
     const operationId = String(operation.id);
     if (type === 'PURCHASE') await receiveInventory(db, event, actor, operationId, action.items, type, reason);
     const amount = type === 'PURCHASE' ? action.total : action.amount;
-    if (accountId) await payCash(db, event, actor, operationId, accountId, amount, reason);
+    if (accountId) await payCash(db, event, actor, operationId, accountId, amount, reason,action.shiftId);
     const metadata = JSON.stringify({supplierId, payment, currency: 'UYU', accountId,
       ...(type === 'PURCHASE' ? {total: amount, lines: action.items.length, dueDate: action.dueDate} : details)});
     await db.query(`

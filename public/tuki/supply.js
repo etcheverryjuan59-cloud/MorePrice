@@ -3,6 +3,7 @@ import {imageFor} from './shop.js';
 import {amount,scaled,simple} from './supply-money.js';
 import {supplierStatement} from './payables.js';
 import {accountLink,dueLabel,changeRow} from './accounts.js';
+import {shiftBody,shiftWarning} from './shift-ledger.js';
 
 const normalize=value=>String(value??'').trim().replace(/\s+/g,' ').toUpperCase();
 const search=value=>normalize(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-_]/g,' ');
@@ -154,6 +155,7 @@ function purchase(s,supplierId,show,error,submit){
       <div id="buy-credit"><label>Vencimiento opcional<input type="date" id="buy-due" value="${esc(dueDate)}"></label>
       <small>Confirmá al recibir la mercadería. El stock aumenta y el importe queda pendiente de pago.</small></div>
       <label id="buy-cash">Caja<select id="buy-account">${accounts.map(a=>option(a.id,a.name+' · '+money(a.balance))).join('')}</select></label>
+      <div id="buy-shift"></div>
       <div class="inbound-actions buy-total"><strong id="buy-total"></strong><button class="primary" id="buy-review">Revisar compra</button></div>`);
     const vendor=find('#buy-vendor'),method=find('#buy-payment'),account=find('#buy-account'),input=find('#buy-search');
     vendor.value=supplierId||'';method.value=payment;account.value=accountId||'';
@@ -173,7 +175,9 @@ function purchase(s,supplierId,show,error,submit){
       find('#buy-total').textContent=valid?'Total '+amount(all.reduce((sum,i)=>sum+subtotal(i),0n)):all.length?'Revisá cantidades y costos':'Sin productos';
       find('#buy-cash').hidden=payment!=='CASH';
       find('#buy-credit').hidden=payment!=='CREDIT';
-      find('#buy-review').disabled=!supplierId||!valid||!payment||(payment==='CASH'&&!accountId);
+      const warning=payment==='CASH'?shiftWarning(s,accountId):'';
+      find('#buy-shift').innerHTML=warning;
+      find('#buy-review').disabled=!!warning||!supplierId||!valid||!payment||(payment==='CASH'&&!accountId);
       error('');
     };
     const selection=()=>{
@@ -205,7 +209,7 @@ function purchase(s,supplierId,show,error,submit){
       const id=e.target.closest('[data-drop]')?.dataset.drop;
       if(id){items.delete(id);selection();}
     };
-    find('#buy-review').onclick=()=>submit({supplierId,payment,...(payment==='CASH'?{accountId}:{}),
+    find('#buy-review').onclick=()=>submit({supplierId,payment,...(payment==='CASH'?{accountId,...shiftBody(s.w,accountId)}:{}),
       ...(payment==='CREDIT'&&dueDate?{dueDate}:{}),items:lines()},render);
     selection();
   };

@@ -1,4 +1,40 @@
 .drinks-test .rail {overflow-y:auto}
+.cash-desk{max-width:860px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.cash-toolbar,.shift-actions,.shift-row,.shift-entry,.past-shift,.past-shift>div:last-child{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.cash-toolbar,.shift-actions,.past-shift,.past-shift>div:last-child{flex-wrap:wrap}
+.cash-banner,.cash-desk .panel{padding:clamp(15px,4vw,24px);overflow-wrap:anywhere;border-radius:16px;margin:0}
+.cash-banner{color:white;background:linear-gradient(108deg,#073c2c,#007849);display:grid;gap:5px}
+.cash-banner strong{font-size:clamp(25px,7vw,36px);line-height:1.25;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.cash-desk .cash-banner small,.cash-banner>span:last-child{color:#e3fff0;font-size:14px}
+.cash-status{background:#dafbea;color:#054b32;border-radius:18px;padding:5px 12px;font-size:13px;font-weight:700;margin-bottom:8px;justify-self:start}
+.cash-desk button,.cash-toolbar select,.shift-actions button,.cash-dialog #review-shift,.cash-warning .btn{min-height:44px;max-width:100%;font-size:15px;white-space:normal;border-radius:10px;padding:10px 14px}
+.cash-dialog #review-shift{width:100%}
+.shift-actions button,.past-shift>div:last-child button{flex:1 1 auto}
+.shift-actions:empty{display:none}
+.cash-desk h2,.cash-desk h3,.cash-dialog h3{font-size:18px;margin:0 0 12px}
+.cash-desk small,.shift-entry small{display:block;font-size:13px;line-height:1.4;opacity:.85;margin-top:3px}
+.shift-summary{font-size:15px;margin:12px 0}
+.shift-row{padding:5px 0;font-variant-numeric:tabular-nums}
+.shift-row strong,.shift-entry>span:last-child,.past-shift>div:nth-child(2){text-align:right}
+.shift-row strong,.shift-entry>span,.past-shift>div,.cash-toolbar>*{min-width:0;overflow-wrap:anywhere}
+.shift-summary .shift-row:last-child{border-top:1px solid #81958b66;margin-top:6px;padding-top:12px;font-weight:700}
+.cash-desk button.shift-entry,.cash-dialog button.shift-entry,.past-shift{color:inherit;text-align:left;width:100%;font-size:15px;line-height:1.3;padding:14px 0;border:0;border-top:1px solid #81958b50;border-radius:0;background:transparent}
+.shift-entry>span:last-child{flex-shrink:0;max-width:53%}
+.shift-entry:hover{background-color:#18945812}
+.cash-in{color:#067445}.cash-out{color:#b6372d}
+[data-theme=dark] .cash-in{color:#76e9aa}
+[data-theme=dark] .cash-out{color:#ffa299}
+.cash-history summary,.cash-dialog summary{cursor:pointer;font-weight:600;padding:12px 0}
+.cash-faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#inbound .cash-faces label{margin:0}
+.cash-warning{padding:12px;background:#df9e192b;font-size:14px;border-radius:10px;margin:8px 0}
+.cash-warning a.btn{display:block;margin-top:8px;text-align:center}
+@media(max-width:680px){
+ .past-shift>div:last-child{width:100%;gap:6px}
+ .past-shift>div:nth-child(-n+2){flex:1 1 42%}
+ .cash-desk button,.shift-actions button{padding:10px}
+ .cash-desk .shift-row,#inbound .shift-row strong,.shift-entry>span,.past-shift{font-size:14px}
+}
 .drinks-test .drink-person>div:last-child{flex-wrap:wrap}
 .drinks-test .drink-person [data-buy],.drinks-test [data-load-products],.inbound-actions .primary{font-size:15px;min-height:44px;border-radius:10px;padding:10px 14px}
 .purchases{max-width:840px;margin:auto}

@@ -6,7 +6,7 @@ const localTime = new Intl.DateTimeFormat('es-UY', {
   timeZone:'America/Montevideo', dateStyle:'short', timeStyle:'medium'
 });
 const timestamp = op => localTime.format(new Date(op.at));
-const kinds = {SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos', SUPPLIER_PAYMENT:'Pago a proveedor'};
+const kinds = {CASH_OPEN:'Apertura de turno',CASH_CLOSE:'Cierre de turno',CASH_IN:'Ingreso de caja',CASH_OUT:'Retiro de caja',SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos', SUPPLIER_PAYMENT:'Pago a proveedor'};
 const methods = {CASH:'Efectivo', DEBIT:'Débito', CREDIT:'Crédito', QR:'QR', TRANSFER:'Transferencia', OTHER:'Otro'};
 // Excel conserva hasta 15 dígitos significativos. Guardar los importes mayores como texto exacto.
 function decimal(value){
