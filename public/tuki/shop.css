@@ -1,4 +1,36 @@
 .drinks-test .rail {overflow-y:auto}
+.refund-list .cash-banner .shift-row{font-size:14px;line-height:1.2;color:#e1fff1}
+.refund-list .cash-banner .shift-row strong{font-size:16px;letter-spacing:0}
+.refund-list .cash-banner>strong{padding-bottom:9px;border-bottom:1px solid #ffffff45}
+.refund-list input[type=search]{width:100%;min-width:0;max-width:100%;padding:12px;border-radius:9px;font-size:16px;margin:4px 0 12px}
+.refund-sale,.refund-slip,.refund-past{border-top:1px solid #81958b55;padding:15px 0;overflow-wrap:anywhere}
+.refund-sale p,.refund-slip p{font-size:14px;margin:10px 0;line-height:1.4}
+.refund-sale .shift-row{font-size:16px;padding:0}
+.refund-sale .shift-row strong{font-variant-numeric:tabular-nums}
+.refund-caption,.refund-done{font-size:14px;font-weight:600;margin-bottom:9px}
+.refund-done{font-size:13px;margin:0}
+.refund-list article:last-child{padding-bottom:0}
+.refund-list [hidden],#inbound.refund-dialog [hidden]{display:none}
+.refund-detail{margin-bottom:10px}
+.refund-list button.refund-start,.refund-detail .refund-start{background:#e0f7ea;color:#075232;border:1px solid #a2dbae;min-height:44px;border-radius:10px;font-weight:600}
+[data-theme=dark] button.refund-start{background:#0b3929;color:#9af0c1;border-color:#327458}
+.refund-detail .refund-start{width:100%}
+.refund-slip small,.refund-dialog small,.refund-past small{display:block;margin:3px 0 8px}
+.refund-slip .btn{margin-top:8px;min-height:44px;width:100%}
+.refund-slip>div{margin-top:12px}
+.refund-all,.refund-past{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cash-history-refunds summary{cursor:pointer;font-weight:600}
+.refund-past .linkbtn{text-align:left;padding:6px 0}
+.refund-qty{display:grid;align-items:center;gap:9px;grid-template-columns:46px minmax(0,1fr) 46px}
+#inbound.refund-dialog .buy-line{display:block}
+#inbound.refund-dialog .refund-qty input{margin:0;text-align:center;font-size:18px;min-height:46px}
+#inbound #refund-reason{display:block;box-sizing:border-box;resize:vertical;width:100%;min-width:0;padding:9px;border-radius:10px;border:1px solid #85938a;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:400;margin-top:4px}
+#inbound .refund-subtotal:not(:empty){margin:8px 0 0}
+#inbound .refund-qty button{min-height:46px;font-size:23px;line-height:1}
+#inbound .refund-qty input[aria-invalid=true]{border-color:#dc603e}
+#inbound .refund-restock{display:flex;align-items:center;gap:9px;min-height:42px;margin:6px 0}
+#inbound .refund-restock input{width:20px;min-width:20px;height:20px;min-height:20px;margin:0;accent-color:#108755;appearance:auto}
+#inbound #refund-review{width:100%;min-height:46px;border-radius:10px;font-size:16px}
 .cash-desk{max-width:860px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .cash-toolbar,.shift-actions,.shift-row,.shift-entry,.past-shift,.past-shift>div:last-child{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .cash-toolbar,.shift-actions,.past-shift,.past-shift>div:last-child{flex-wrap:wrap}

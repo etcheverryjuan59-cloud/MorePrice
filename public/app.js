@@ -5,6 +5,7 @@ import {downloadReport} from './tuki/reports.js';
 import * as shop from './tuki/shop.js';
 import {historyView,openSupply} from './tuki/supply.js';
 import {accountsView,openPayment,accountLink,accountDetails} from './tuki/accounts.js';
+import {salesView,refundDetail,handleRefund,filterSales} from './tuki/refunds.js';
 import {cashView,handleShift} from './tuki/cash-shifts.js';
 import {shiftBody,shiftWarning} from './tuki/shift-ledger.js';
 import {dashboard,slugs,modes} from './pool.js';
@@ -16,7 +17,7 @@ const root=document.querySelector('#app'), dialog=document.querySelector('#detai
 const url=new URL(location.href);
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();
-const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&['compras','cuentas','caja'].includes(s.view);
+const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&['compras','cuentas','caja','ventas'].includes(s.view);
 let busy=false, pending, receipt, query='';
 const hiddenSeries=new Set();
 async function api(path,method='GET',body,key){
@@ -113,7 +114,7 @@ function labelTableFields(container){
 }
 function render(){
  const inventory=state=>state.w.drinks?shop.inventory(state,p=>'<button class="linkbtn" data-product="'+p.id+'">'+(state.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button>'):view.inventory(state);
- const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:s.w.drinks?.shifts?cashView:view.ledger,ventas:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view]||view.dashboard;
+ const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:s.w.drinks?.shifts?cashView:view.ledger,ventas:s.w.drinks?.shifts?salesView:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
@@ -126,7 +127,7 @@ function render(){
  if(s.view==='resumen'){
    const details=document.createElement('details');
    details.className='live-analytics';
-   details.innerHTML='<summary>Análisis por producto y medio de pago</summary>'+dashboard(s);
+   details.innerHTML=(s.w.drinks?.shifts?'<summary>Análisis de ventas brutas por producto y medio de pago</summary>':'<summary>Análisis por producto y medio de pago</summary>')+dashboard(s);
    root.querySelector('.content').append(details);
    details.open=s.analyticsOpen||false;
    details.ontoggle=()=>{if(details.isConnected)s.analyticsOpen=details.open};
@@ -151,7 +152,7 @@ function renderLogin(){
      const demo=form.querySelector('.demo-entry');
      form.querySelector('h1').textContent='Barra de prueba';
      form.querySelector('p').textContent='Ventas, compras e importaciones se guardan en el evento de prueba. Precios simulados en UYU.';
-     trial.textContent=purchaseTrial?(s.view==='caja'?'Entrar a Caja':s.view==='cuentas'?'Ver cuentas corrientes':'Entrar a Compras'):'Entrar a la barra de prueba';
+     trial.textContent=purchaseTrial?(s.view==='ventas'?'Entrar a Ventas':s.view==='caja'?'Entrar a Caja':s.view==='cuentas'?'Ver cuentas corrientes':'Entrar a Compras'):'Entrar a la barra de prueba';
      demo.href='/tuki/index.html?bebidas=1#entrar';
      demo.textContent='Simular compras sin guardar cambios';
      trial.after(demo);
@@ -215,6 +216,7 @@ document.addEventListener('click',async e=>{
      document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme);
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
    }
+   if(b.dataset.refund||b.dataset.refundPdf){handleRefund({s,detail,api,reload:load},b);return;}
    if(b.hasAttribute('data-shift')||b.hasAttribute('data-shift-pdf')||b.hasAttribute('data-shift-details')){
      await handleShift({s,detail,api,reload:load},b);
      return;
@@ -265,7 +267,7 @@ document.addEventListener('click',async e=>{
  if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');location.href='/app';}
  if(b.dataset.op){
    const operation=s.w.operations.find(o=>o.id===b.dataset.op);
-   detail((operation.customer?'<p>Cliente · '+view.esc(operation.customer)+'</p>':'')+accountDetails(s,operation)+view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
+   detail((operation.customer?'<p>Cliente · '+view.esc(operation.customer)+'</p>':'')+refundDetail(s,operation)+accountDetails(s,operation)+view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
  }
  if(b.dataset.ticket){
    const sale=s.w.operations.find(o=>o.id===b.dataset.ticket&&o.saleId);
@@ -304,6 +306,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
  const id=e.target.id;
+ if(id==='refund-search'){filterSales(e.target.value);return;}
  if(id!=='search'&&id!=='drink-search')return;
  const value=e.target.value,caret=e.target.selectionStart;
  if(id==='search')query=value;else s.shop.search=value;

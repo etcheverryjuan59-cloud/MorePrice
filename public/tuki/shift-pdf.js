@@ -90,6 +90,7 @@ export function shiftPDF(report){
   const activity=[
     ['Fondo de apertura',units(report.opening)],
     ['Ventas en efectivo',units(report.sales)],
+    ...(report.refunds&&units(report.refunds)?[['Reintegros',-units(report.refunds)]]:[]),
     ['Otros ingresos',units(report.income)],
     ['Compras en efectivo',-units(report.purchases)],
     ['Pagos a proveedores',-units(report.supplierPayments)],
@@ -100,7 +101,7 @@ export function shiftPDF(report){
   print('Actividad del turno',left,y+6,11,ink,true);
   print(currency,100,y+6,9,grey,true,15,'right');
   activity.forEach(([label,n],i)=>{
-    const top=y+9+i*7.4;
+    const top=y+9+i*(activity.length>7?6.5:7.4);
     rule(top,left,100);
     print(label,left,top+5.1,9.5,grey,false,40);
     print(amount(n,i>0),100,top+5.1,10,ink,true,42,'right');

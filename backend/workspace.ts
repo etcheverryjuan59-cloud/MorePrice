@@ -5,6 +5,8 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
   const { rows: operations } = await db.query(`
     SELECT o.id, o.type, o.status, o.effective_at AS at, o.reason, o.source,
            o.user_id=$2 AS mine,
+           CASE WHEN o.type IN ('SALE_RETURN','SALE_VOID') AND o.notes IS JSON OBJECT
+             THEN o.notes::jsonb END AS refund,
            CASE WHEN o.type IN ('CASH_OPEN','CASH_CLOSE','CASH_IN','CASH_OUT')
              AND o.notes IS JSON OBJECT THEN o.notes::jsonb END AS shift,
            CASE WHEN o.notes ~ '^TB-CLI-[0-9]{3}$' THEN o.notes END AS "testCustomer",

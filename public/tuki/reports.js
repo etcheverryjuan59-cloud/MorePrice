@@ -1,12 +1,13 @@
 // Los datos proceden del mismo evento y filtro que la tabla visible.
 import {ledgerOperations,periodOps} from '../views.js';
 import {accountList,supplierStatement} from './payables.js';
+import {scaled} from './supply-money.js';
 
 const localTime = new Intl.DateTimeFormat('es-UY', {
   timeZone:'America/Montevideo', dateStyle:'short', timeStyle:'medium'
 });
 const timestamp = op => localTime.format(new Date(op.at));
-const kinds = {CASH_OPEN:'Apertura de turno',CASH_CLOSE:'Cierre de turno',CASH_IN:'Ingreso de caja',CASH_OUT:'Retiro de caja',SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos', SUPPLIER_PAYMENT:'Pago a proveedor'};
+const kinds = {SALE_RETURN:'Devolución',SALE_VOID:'Anulación',CASH_OPEN:'Apertura de turno',CASH_CLOSE:'Cierre de turno',CASH_IN:'Ingreso de caja',CASH_OUT:'Retiro de caja',SALE:'Venta', STOCK_RECEIPT:'Reposición', OPENING_STOCK:'Carga inicial', STOCK_ADJUSTMENT:'Ajuste', PURCHASE:'Compra a proveedor', STOCK_IMPORT:'Importación de productos', SUPPLIER_PAYMENT:'Pago a proveedor'};
 const methods = {CASH:'Efectivo', DEBIT:'Débito', CREDIT:'Crédito', QR:'QR', TRANSFER:'Transferencia', OTHER:'Otro'};
 // Excel conserva hasta 15 dígitos significativos. Guardar los importes mayores como texto exacto.
 function decimal(value){
@@ -75,6 +76,18 @@ export function buildReport(s, XLSX){
     return book;
   }
   if(s.view==='ventas'){
+    if(s.w.drinks?.shifts){
+      const corrections=periodOps(s).filter(o=>o.refund);
+      const gross=ops.reduce((sum,o)=>sum+scaled(o.total,4),0n);
+      const refunds=corrections.reduce((sum,o)=>sum+scaled(o.refund.amount,4),0n);
+      const money=n=>decimal((n<0n?'-':'')+(n<0n?-n:n)/10000n+'.'+String((n<0n?-n:n)%10000n).padStart(4,'0'));
+      add('Resumen',['Evento','Moneda','Ventas brutas','Reintegros','Ventas netas'],
+        [[event.name,event.currency,money(gross),money(refunds),money(gross-refunds)]]);
+      add('Reintegros',[...common,'Ticket original','Tipo','Responsable','Motivo','Moneda','Importe','Turno'],
+        corrections.map(o=>[...base(o),o.refund.saleId,kinds[o.type],o.operator,o.refund.reason,event.currency,decimal(o.refund.amount),o.refund.shiftId]));
+      add('Detalle de reintegros',[...common,'Ticket original','Producto','Cantidad','Precio histórico','Importe','Vuelve al stock'],
+        corrections.flatMap(o=>o.refund.items.map(i=>[...base(o),o.refund.saleId,i.name,decimal(i.quantity),decimal(i.price),decimal(i.amount),i.restock?'Sí':'No'])));
+    }
     add('Ventas',[...common,'Ticket','Responsable','Moneda','Total','Cliente'],
       ops.map(o=>[...base(o),o.saleId,o.operator,o.currency,decimal(o.total),o.customer||'']));
     add('Artículos',[...common,'Ticket','Producto','Cantidad','Moneda','Precio unitario','Importe','ID de producto'],

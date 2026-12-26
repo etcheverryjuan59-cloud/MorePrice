@@ -67,7 +67,9 @@ export function directories(s){
     const label=clients?person?.type:person?.days;
     const tokens=[row.name,row.email,row.city,row.contact,label,row.id,...catalog.map(p=>p.name)].join(' ');
     if(!matching(tokens,s.shop.search))return '';
-    const revenue=purchases.reduce((sum,o)=>sum+Number(o.total),0);
+    const tickets=new Set(purchases.map(o=>o.saleId));
+    const returned=clients?s.w.operations.reduce((total,o)=>total+(o.refund&&tickets.has(o.refund.saleId)?Number(o.refund.amount):0),0):0;
+    const revenue=purchases.reduce((sum,o)=>sum+Number(o.total),0)-returned;
     const caption=clients?purchases.length+' '+(purchases.length===1?'compra':'compras')+' · '+money(revenue,s.w.event.currency):catalog.length+' presentaciones';
     const badge=clients?'<span class="drink-avatar">'+esc(row.name.split(' ').slice(0,2).map(x=>x[0]).join(''))+'</span>':
       '<div class="drink-samples">'+catalog.slice(0,4).map(p=>imageFor(p,true)).join('')+'</div>';

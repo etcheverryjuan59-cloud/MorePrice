@@ -3,6 +3,7 @@ import { createBatchImportHandler } from './purchases-import.ts';
 import { createPurchaseHandler } from './purchases.ts';
 import { createSupplierPaymentHandler } from './supplier-payments.ts';
 import { createCashShiftHandler } from './cash-shifts.ts';
+import { createRefundHandler } from './refunds.ts';
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -138,6 +139,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const purchases = createPurchaseHandler({ pool, authenticate: authenticateSession, onError });
   const paySupplier = createSupplierPaymentHandler({ pool, authenticate: authenticateSession, onError });
   const shifts = createCashShiftHandler({ pool, authenticate: authenticateSession, onError });
+  const refunds = createRefundHandler({ pool, authenticate: authenticateSession, onError });
   const confirmImport = createBatchImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
@@ -201,6 +203,10 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       }
       if (path && /^\/events\/[^/]+\/inventory\/adjustments$/.test(path)) {
         await adjustment(request, response);
+        return;
+      }
+      if (path && /^\/events\/[^/]+\/sales\/[^/]+\/refunds$/.test(path)) {
+        await refunds(request, response);
         return;
       }
       if (path && /^\/events\/[^/]+\/cash-shifts$/.test(path)) {

@@ -3,15 +3,21 @@
 Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
 anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
 
-## Claude · Retomar Tuki desde aquí
+## Tuki · Devoluciones y anulaciones · 26/12/2026
 
-**Entrega del 18/12/2026, hora de Uruguay.** Esta sección reemplaza las prioridades de las entradas anteriores. El proyecto More Price ahora se llama Tuki. El repositorio conserva su nombre. Juan pidió transferir el trabajo a Claude para que continúe desde la última versión de Caja.
+Por pedido de Juan, Codex retomó el desarrollo sobre `6a57ab1` en `codex/tuki-prelanzamiento`. El traspaso del 18 de diciembre queda como antecedente. No hay que volver a implementar los reintegros. Consultar el registro del 26 de diciembre al final del documento para conocer las pruebas y los límites.
+
+En el panel conectado, abrir **Ventas**, buscar el ticket por número, producto o cliente y elegir **Devolver o anular**. Se requiere un turno abierto en la caja del cobro. Para revisar un reintegro confirmado, usar **Reintegros del período** o **Ver detalle** en la venta original. El acceso compartido de prueba permanece limitado a Preview y usa datos simulados persistentes.
+
+## Archivo · Transferencia a Claude del 18/12/2026
+
+**Estado histórico al 18/12/2026, hora de Uruguay.** El proyecto More Price ahora se llama Tuki. El repositorio conserva su nombre. El plan que sigue fue la base del trabajo del 26 de diciembre.
 
 **Próxima tarea solicitada por Juan**
 
 > Continuá con las devoluciones y anulaciones de ventas, totales y parciales, que se actualicen el stock y la caja sin modificar los turnos cerrados. Agregá el comprobante en PDF, verificá todo y pasame el enlace para probarlo.
 
-**Pendiente de implementación.** Antes de esta transferencia solo se consultó el estado del proyecto. No hay una API, interfaz, migración, comprobante ni pruebas nuevas de devoluciones en esta entrega. El último Preview verificado llega hasta caja por turno. Codex deja libre el código para Claude.
+**Pendiente al momento de la transferencia.** Ver el resultado del trabajo de Codex del 26 de diciembre al final del registro.
 
 ### Punto de partida en GitHub
 
@@ -88,6 +94,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-26 | Codex | `codex/tuki-prelanzamiento` | Devoluciones y anulaciones, reimpresión, conciliación y totales netos | Verificado local, 27 pruebas aprobadas tras corregir y repetir la nueva prueba móvil |
 | 2026-12-19 | Codex | `codex/tuki-prelanzamiento` | Transferencia a Claude sobre `fe6d58a`. Caja terminada, devoluciones y anulaciones pendientes | Revisado estáticamente. Documentación |
 | 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes, importación, IVA, móvil, demo y recuperación de operaciones | Verificado local, 13 de 13 pruebas en serie |
 | 2026-11-27 | Codex | `main` | Consolidación en GitHub, directriz de continuidad, versiones `v0.1.x` | Verificado local (según PROJECT_STATE.md) |
@@ -95,14 +102,14 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 ## Ramas y trabajo en curso
 
-Codex · Transferencia completada sobre `fe6d58a`. Sin archivos reservados. Para retomar, leer la sección de Claude al inicio.
+Codex · Correcciones de venta sobre `6a57ab1` en `codex/tuki-prelanzamiento`. Ver registro del 26/12 al final. Sin archivos reservados.
 
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.
 
 | Rama | Agente | Archivos en edición | Estado |
 |---|---|---|---|
-| `codex/tuki-prelanzamiento` | Codex | Sin edición activa | Base para Claude con turnos verificados en `9d828ab`. Pendiente de revisión de Juan antes de integrar. |
+| `codex/tuki-prelanzamiento` | Codex | Sin edición activa | Correcciones de ventas en el panel conectado. Pendiente de revisión de Juan antes de integrar. |
 | `claude/coordinacion-codex` | Claude | `docs/HANDOFF.md`, `AGENTS.md`, `CLAUDE.md` | Pull request abierto |
 
 ## Cómo iniciar el proyecto
@@ -499,3 +506,14 @@ Implementado en `codex/tuki-prelanzamiento` desde `f72d316` para el evento de be
 **Verificado en Preview sobre `9d828ab`** en `more-price-g81k2f87p-armhel-ferreteria.vercel.app`. Se abrió con UYU 2.759. Ingreso y retiro de UYU 50, venta de una Coca-Cola de 600 ml por UYU 110, reposición de una unidad al contado por UYU 63 y recepción a crédito de una Sprite de 600 ml por UYU 63. La caja se mantuvo en UYU 2.806 hasta el pago en efectivo de esa compra específica. El saldo anterior de deuda de UYU 100 quedó intacto. Coca-Cola pasó de 55 a 54 y volvió a 55. Sprite pasó de 17 a 18. Arqueo con seis denominaciones y cinco movimientos operativos. Esperado y contado UYU 2.743, diferencia cero. Se dejó cerrado.
 
 Desde una segunda sesión sin cuenta de Vercel se validaron el acceso de prueba, el estado final, el bloqueo de cobro sin turno, el PDF del historial y el Excel. Se inspeccionó visualmente el PDF de la primera sesión. Enlace privado temporal conservado fuera del repositorio. Próxima prueba sugerida en teléfono físico con `Entrar a Caja`, `Abrir turno` y `Arqueo y cierre`. Sin despliegue a producción.
+
+## 26/12/2026 · Correcciones de venta en Tuki
+
+**Implementación.** `POST /events/:eventId/sales/:saleId/refunds` en `backend/refunds.ts`, con autenticación y comprobación de origen en `backend/auth-http.ts`. El evento de bebidas requiere `TUKI_SHIFT_EVENT` y, para el operador de prueba, `TUKI_PREVIEW_TRIAL_EVENT` en Preview. Alcance actual del punto de venta conectado, un único cobro confirmado en efectivo UYU sin descuento y una línea por producto. Sin migración de esquema ni cambios en producción.
+
+- Cada acción crea una operación confirmada `SALE_RETURN` o `SALE_VOID` con vínculo `reverses_operation_id`, motivo, operador y líneas históricas. Se bloquean la venta, las existencias afectadas y la caja del turno abierto. Se verifica el saldo disponible y se registran movimientos y auditoría en la misma transacción. Se conservan la venta original, el cobro y los cierres anteriores.
+- El total se calcula por línea a partir del precio original y del acumulado ya corregido. Al agotar la cantidad se devuelve el residuo exacto. Cantidades con tres decimales e importes con cuatro. La clave de idempotencia recupera respuestas perdidas. El contador de correcciones evita confirmar una pantalla desactualizada.
+- Las anulaciones reponen las unidades. En las devoluciones se puede desmarcar la reposición por producto si no está apto para la venta. El comprobante documenta ese destino. No existe aún un depósito separado de mercadería dañada.
+- `public/tuki/refunds.js` ofrece búsqueda, revisión, recuperación y reimpresión. `refund-pdf.js` genera el comprobante demostrativo de 80 mm. Ventas y el Excel distinguen bruto, reintegros y neto por fecha de operación. El turno muestra el egreso en una línea separada en pantalla y en el PDF A4. El panel conserva las gráficas históricas de ventas brutas. La cantidad vendida del inventario descuenta las unidades corregidas incluso sin reposición.
+
+**Verificado local.** TypeScript sin errores. Las 27 pruebas pasaron en PostgreSQL 18 y Edge. El primer recorrido de la suite pasó 26 de 27. La prueba nueva de interfaz encontró dos botones con el mismo ID de cierre, uno dentro del diálogo oculto y el otro en el historial. Se acotó el selector al historial. Se amplió la cantidad en 320 px, se cambió el motivo a un campo multilínea y se repitió el escenario completo con `node tests/verify-tuki.mjs tests/verify-refund-ui.mjs`, resultado 1 de 1. También se verificaron los permisos, bloqueos concurrentes, descarte sin reposición, reintentos tras pérdida de respuesta y saldo insuficiente. Tres Coca-Cola a UYU 110 pasaron del turno A al historial. En B se reintegró una unidad y se anularon las dos restantes. La caja volvió a UYU 2.116,96, el stock a 88 y el contenido extraído del PDF de A quedó idéntico. Emulación a 320, 390 y 844 px, dos temas, Excel y comprobantes de hasta cuatro páginas. Sin prueba en teléfono ni impresora físicos.

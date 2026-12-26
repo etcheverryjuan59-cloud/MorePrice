@@ -15,6 +15,7 @@ const row=(name,amount)=>`<div class="shift-row"><span>${name}</span><strong>${a
 const info=r=>`<div class="shift-summary">
   ${row('Fondo inicial',cashText(r.opening))}
   ${row('Ventas en efectivo',cashText(r.sales))}
+  ${units(r.refunds)?row('Reintegros',cashText(-units(r.refunds))):''}
   ${row('Otros ingresos',cashText(r.income))}
   ${row('Compras en efectivo',cashText(-units(r.purchases)))}
   ${row('Pagos a proveedores',cashText(-units(r.supplierPayments)))}

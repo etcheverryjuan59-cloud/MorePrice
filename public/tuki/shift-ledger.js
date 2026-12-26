@@ -34,11 +34,12 @@ export function shiftReport(w,{open,close}){
   const account=w.accounts.find(a=>a.id===open.shift.accountId);
   const start=BigInt(open.shift.versionAfter),end=BigInt(close?.shift.versionBefore??account.version);
   const movements=[];
-  const sums={sales:0n,income:0n,purchases:0n,supplierPayments:0n,withdrawals:0n,other:0n};
+  const sums={sales:0n,refunds:0n,income:0n,purchases:0n,supplierPayments:0n,withdrawals:0n,other:0n};
   for(const op of w.operations)for(const m of op.cash){
     if(m.id!==account.id||BigInt(m.sequence)<=start||BigInt(m.sequence)>end)continue;
     const delta=units(m.delta);
     if(op.type==='SALE')sums.sales+=delta;
+    else if(op.type==='SALE_RETURN'||op.type==='SALE_VOID')sums.refunds-=delta;
     else if(op.type==='PURCHASE')sums.purchases-=delta;
     else if(op.type==='SUPPLIER_PAYMENT')sums.supplierPayments-=delta;
     else if(op.type==='CASH_IN')sums.income+=delta;

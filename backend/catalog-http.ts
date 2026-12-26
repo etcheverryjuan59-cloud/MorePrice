@@ -22,7 +22,7 @@ async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, u
   const args = [event.id];
   const products = await db.query(`
     SELECT ep.product_id AS id, p.sku, p.name, p.unit, p.tax_rate AS "taxRate", ep.sale_price AS price, ep.currency,
-           COALESCE(st.quantity, 0) AS quantity, COALESCE(sold.quantity, 0) AS "soldQuantity"
+           COALESCE(st.quantity, 0) AS quantity, COALESCE(sold.quantity, 0) - COALESCE(corrected.quantity, 0) AS "soldQuantity"
     FROM more_price.event_products ep
     JOIN more_price.products p ON p.id = ep.product_id
     LEFT JOIN more_price.inventory_states st USING (event_id, product_id)
@@ -34,6 +34,15 @@ async function loadCatalog(db: DatabaseClient, event: Record<string, unknown>, u
       WHERE i.event_id = $1 AND s.status = 'CONFIRMED' AND o.status = 'CONFIRMED'
       GROUP BY i.product_id
     ) sold ON sold.product_id = ep.product_id
+    LEFT JOIN (
+      SELECT i."productId",sum(i.quantity) AS quantity
+      FROM more_price.operations o
+      CROSS JOIN LATERAL jsonb_to_recordset(CASE
+        WHEN o.type IN ('SALE_RETURN','SALE_VOID') AND o.notes IS JSON OBJECT THEN o.notes::jsonb->'items'
+        END) AS i("productId" uuid, quantity numeric)
+      WHERE o.event_id=$1 AND o.status='CONFIRMED' AND o.type IN ('SALE_RETURN','SALE_VOID')
+      GROUP BY i."productId"
+    ) corrected ON corrected."productId" = ep.product_id
     WHERE ep.event_id = $1 AND ep.status = 'ACTIVE' AND p.status = 'ACTIVE'
     ORDER BY p.name, ep.product_id`, args);
   for (const p of products.rows) if (typeof p.sku === 'string') p.sku = visibleSku(String(event.id),p.sku);
