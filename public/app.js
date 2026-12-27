@@ -18,7 +18,7 @@ const url=new URL(location.href);
 // El fragmento privado se consume en memoria y se quita del historial de navegación.
 let activation=new URLSearchParams(url.hash.slice(1)).get('activar');
 if(activation){url.hash='';history.replaceState(null,'',url.href);}
-const publicSite=location.hostname==='more-price.vercel.app'||location.hostname==='more-price-armhel-ferreteria.vercel.app';
+const publicSite=['tuki-uy.vercel.app','more-price.vercel.app','more-price-armhel-ferreteria.vercel.app'].includes(location.hostname);
 if(publicSite||activation)url.searchParams.delete('prueba');
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();

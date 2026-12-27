@@ -2,6 +2,14 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{"type": "host", "value": "more-price.vercel.app"}],
+      "destination": "https://tuki-uy.vercel.app/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/events",
