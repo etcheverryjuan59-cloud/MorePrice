@@ -5,6 +5,8 @@ anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del
 
 ## Tuki · Acceso de producción · 27/12/2026
 
+**Verificado en producción sobre `dd79bbc`**. El dominio público abre el login de Tuki en una sesión limpia de Edge a 390 px sin acceso de demostración. El enlace anterior devuelve 307, conserva la consulta y permite llegar al formulario de activación con el fragmento original. Se verificó el control de origen de la API, el rechazo de contraseña vacía y la desactivación del acceso de Preview. Esta comprobación no estableció una contraseña ni consumió la activación del titular.
+
 El dominio de producción asignado y verificado al proyecto es [tuki-uy.vercel.app](https://tuki-uy.vercel.app/app). El proyecto técnico de Vercel sigue siendo `more-price` en `armhel-ferreteria`. El origen permitido por la API en producción debe ser exactamente `https://tuki-uy.vercel.app`. Se conserva el control de origen y la exclusión de entradas de prueba. El dominio anterior se redirige al nuevo con código 307, preservando ruta y parámetros. Las cookies son exclusivas de cada dominio. El usuario inicia sesión con su misma cuenta al ingresar al nuevo sitio. La base y las credenciales se conservan.
 
 ## Tuki · Primera publicación con datos propios · 27/12/2026
@@ -110,7 +112,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
-| 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Revisado estáticamente, ver comprobación pública al inicio del registro |
+| 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Verificado en producción sobre `dd79bbc` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
 | 2026-12-26 | Codex | `codex/tuki-prelanzamiento` | Devoluciones y anulaciones, reimpresión, conciliación y totales netos | Verificado local, 27 pruebas aprobadas tras corregir y repetir la nueva prueba móvil |
 | 2026-12-19 | Codex | `codex/tuki-prelanzamiento` | Transferencia a Claude sobre `fe6d58a`. Caja terminada, devoluciones y anulaciones pendientes | Revisado estáticamente. Documentación |
