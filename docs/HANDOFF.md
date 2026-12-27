@@ -3,6 +3,16 @@
 Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
 anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
 
+## Tuki · Primera publicación con datos propios · 27/12/2026
+
+Por solicitud expresa de Juan se prepara la publicación de Tuki en producción con usuario `admin`, contraseña elegida por el titular y negocio vacío. Las instrucciones anteriores que limitaban el despliegue a Preview corresponden a etapas históricas. La publicación se hace desde `codex/tuki-prelanzamiento`, sin integrar en `main`.
+
+**Configuración aplicada**. Recurso Neon `tuki-production` independiente de `more-price-preview`. En PostgreSQL 18 se aplicaron el esquema v0.1 y las migraciones hasta v0.7. El servicio usa una conexión directa de rol restringido `tuki_web` con permisos de `backend/production-grants.sql`. En producción la aplicación exige `TUKI_RUNTIME_DATABASE_URL`. No usa el rol propietario de la integración. Se crearon un administrador, el evento activo Tuki, una caja sin fondo y la opción de proveedor Sin especificar. Se comprobó en lectura que había cero productos, inventario, operaciones y credenciales. No se ejecutaron semillas de prueba. El código interno del evento conserva la compatibilidad con los módulos de caja, compras y devoluciones.
+
+**Acceso**. Variables de producción `MORE_PRICE_ORIGIN`, `TUKI_SHIFT_EVENT`, `TUKI_ADMIN_ID`, `TUKI_SETUP_DIGEST` y `TUKI_RUNTIME_DATABASE_URL`. El enlace de activación solo sirve para crear la primera credencial dentro de los siete días desde el alta. La clave la elige el titular en Tuki. No almacenar aquí el enlace ni las credenciales. El código de un solo uso se transmite por fragmento y se elimina de la URL al abrir. La credencial y la auditoría se registran en una sola sentencia. No existe contraseña predeterminada. Si el enlace vence antes de usarlo, revisar el estado antes de coordinar una nueva activación. Conservar los dos entornos aislados y no sembrar datos en producción.
+
+**Verificado local**. TypeScript y pruebas de activación local con claves efímeras en PostgreSQL de QA. `node tests/verify-production-login.mjs` comprueba concurrencia, reutilización, contraseña corta, alias, acceso al evento, rechazo del operador de Preview y salida. Con `--mobile` se comprobó el formulario móvil, confirmación de contraseña e ingreso automático en Edge. La cuenta de producción quedó reservada para el titular.
+
 ## Tuki · Devoluciones y anulaciones · 26/12/2026
 
 Por pedido de Juan, Codex retomó el desarrollo sobre `6a57ab1` en `codex/tuki-prelanzamiento`. El traspaso del 18 de diciembre queda como antecedente. No hay que volver a implementar los reintegros. Consultar el registro del 26 de diciembre al final del documento para conocer las pruebas y los límites.
@@ -102,7 +112,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 ## Ramas y trabajo en curso
 
-Codex · Correcciones de venta sobre `6a57ab1` en `codex/tuki-prelanzamiento`. Ver registro del 26/12 al final. Sin archivos reservados.
+Codex · Publicación de producción desde `439d42b` en `codex/tuki-prelanzamiento` por instrucción expresa de Juan. El registro actualizado está al inicio.
 
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.

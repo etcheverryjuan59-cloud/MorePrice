@@ -15,6 +15,11 @@ import {getStockAlertThreshold,refreshStockAlertThreshold} from './stock-alerts.
 document.documentElement.dataset.theme=localStorage.getItem('tuki.theme')||'light';
 const root=document.querySelector('#app'), dialog=document.querySelector('#detail');
 const url=new URL(location.href);
+// El fragmento privado se consume en memoria y se quita del historial de navegación.
+let activation=new URLSearchParams(url.hash.slice(1)).get('activar');
+if(activation){url.hash='';history.replaceState(null,'',url.href);}
+const publicSite=location.hostname==='more-price.vercel.app'||location.hostname==='more-price-armhel-ferreteria.vercel.app';
+if(publicSite||activation)url.searchParams.delete('prueba');
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();
 const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&['compras','cuentas','caja','ventas'].includes(s.view);
@@ -142,6 +147,23 @@ function renderLogin(){
  if(root.querySelector('#login'))return;
  root.innerHTML=view.login();
  buildFigure(root.querySelector('.model'));
+ const access=root.querySelector('#login');
+ if(publicSite||activation)access.querySelector('.demo-entry')?.remove();
+ if(activation){
+   access.querySelector('h1').textContent='Activá tu cuenta';
+   access.querySelector('p').textContent='Tu usuario es admin. Elegí una contraseña de al menos 15 caracteres.';
+   const email=access.elements.namedItem('email');
+   email.value='admin';email.readOnly=true;email.closest('label').firstChild.textContent='Usuario';
+   const password=access.elements.namedItem('password');
+   password.minLength=15;password.autocomplete='new-password';
+   const confirmation=password.closest('label').cloneNode(true);
+   confirmation.firstChild.textContent='Repetí la contraseña';
+   confirmation.querySelector('input').name='confirm';
+   password.closest('label').after(confirmation);
+   access.querySelector('[type=submit]').textContent='Activar e ingresar';
+   access.insertAdjacentHTML('beforeend','<a class="demo-entry" href="/app">Ya tengo contraseña</a>');
+   return;
+ }
  if(url.searchParams.get('prueba')==='1'){
    const form=root.querySelector('#login');
    const trial=document.createElement('button');
@@ -350,13 +372,21 @@ async function submitRestock(form, body) {
 }
 document.addEventListener('submit',async e=>{
  e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));const submit=form.querySelector('button[type=submit],button:not([type])');if(submit.disabled)return;submit.disabled=true;
- try{if(form.id==='login'){await api('/auth/login','POST',body);await load();}
+ try{if(form.id==='login'){
+   if(activation){
+     if(body.password!==body.confirm)throw Error('Las contraseñas no coinciden.');
+     await api('/auth/activate','POST',{token:activation,password:body.password});
+     activation=null;
+     form.remove();renderLogin();
+   }
+   await api('/auth/login','POST',{email:body.email,password:body.password});await load();
+ }
  if(form.id==='access'){await api('/admin/events/'+event+'/access','PUT',body);await load();notify('Acceso guardado');}
  if(form.id==='newuser'){await api('/admin/users','POST',body);form.reset();notify('Usuario creado. Asignale acceso al evento.');}
  if(form.id==='restock')await submitRestock(form,body);
  }catch(err){notify(err.message);}finally{submit.disabled=false;}
 });
 if(!event)renderLogin();
-if(!purchaseTrial)await load();
+if(!purchaseTrial&&!activation)await load();
 refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});
 setInterval(()=>{if(!document.hidden&&s.w&&s.view==='resumen'&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);

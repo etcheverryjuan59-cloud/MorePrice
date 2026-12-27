@@ -49,14 +49,17 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
     ORDER BY u.display_name`,[eventId,actor])).rows : [];
   if (identity.drinksTest) {
     const scope=['Tuki bebidas '+eventId];
+    const live=process.env.VERCEL_ENV==='production' && process.env.TUKI_SHIFT_EVENT===eventId;
     const {rows:customers}=await db.query(`SELECT document AS id, name, email, address AS city
       FROM more_price.customers WHERE notes=$1 AND document_type='OTRO' AND document ~ '^TB-CLI-[0-9]{3}$'
       AND status='ACTIVE' ORDER BY name`,scope);
-    const {rows:suppliers}=await db.query(`SELECT id AS "supplierId", split_part(email,'@',1) AS id, name, email, contact_name AS contact, address AS city
-      FROM more_price.suppliers WHERE notes=$1 AND email LIKE '%@proveedores.example.invalid'
-      AND status='ACTIVE' ORDER BY name`,scope);
+    const {rows:suppliers}=await db.query(`SELECT id AS "supplierId",
+      CASE WHEN $2::boolean THEN id::text ELSE split_part(email,'@',1) END AS id,
+      name, email, phone, contact_name AS contact, address AS city
+      FROM more_price.suppliers WHERE notes=$1 AND ($2::boolean OR email LIKE '%@proveedores.example.invalid')
+      AND status='ACTIVE' ORDER BY name`,[scope[0],live]);
     const trial = process.env.VERCEL_ENV==='preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT===eventId;
-    return {operations,identity,members,drinks:{customers,suppliers,trial,shifts:process.env.TUKI_SHIFT_EVENT===eventId}};
+    return {operations,identity,members,drinks:{customers,suppliers,trial,live,shifts:process.env.TUKI_SHIFT_EVENT===eventId}};
   }
   return {operations,identity,members};
 }

@@ -171,10 +171,11 @@ async function confirmOperation(
 
     // Este bloqueo serializa compras y pagos del mismo proveedor. En READ COMMITTED las
     // consultas posteriores ven el saldo ya confirmado por quien tuvo el bloqueo antes.
+    const live=process.env.VERCEL_ENV==='production' && process.env.TUKI_SHIFT_EVENT===event;
     const {rows: [supplier]} = await db.query(`
       SELECT name FROM more_price.suppliers
-      WHERE id=$1 AND notes=$2 AND status='ACTIVE' AND email LIKE '%@proveedores.example.invalid'
-      FOR UPDATE`, [supplierId, 'Tuki bebidas ' + event]);
+      WHERE id=$1 AND notes=$2 AND status='ACTIVE' AND ($3::boolean OR email LIKE '%@proveedores.example.invalid')
+      FOR UPDATE`, [supplierId, 'Tuki bebidas ' + event, live]);
     // Resolver el reintento antes de validar la deuda: un pago total ya dejó el saldo en cero.
     const {rows: [prior]} = await db.query(`
       SELECT id,CASE WHEN user_id=$3 AND request_fingerprint=$4 AND type=$5 AND status='CONFIRMED'

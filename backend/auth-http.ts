@@ -4,6 +4,7 @@ import { createPurchaseHandler } from './purchases.ts';
 import { createSupplierPaymentHandler } from './supplier-payments.ts';
 import { createCashShiftHandler } from './cash-shifts.ts';
 import { createRefundHandler } from './refunds.ts';
+import { createLiveSupplierHandler } from './live-suppliers.ts';
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -140,6 +141,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const paySupplier = createSupplierPaymentHandler({ pool, authenticate: authenticateSession, onError });
   const shifts = createCashShiftHandler({ pool, authenticate: authenticateSession, onError });
   const refunds = createRefundHandler({ pool, authenticate: authenticateSession, onError });
+  const suppliers = createLiveSupplierHandler({ pool, authenticate: authenticateSession, onError });
   const confirmImport = createBatchImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
@@ -209,6 +211,10 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         await refunds(request, response);
         return;
       }
+      if (path && /^\/events\/[^/]+\/suppliers$/.test(path)) {
+        await suppliers(request, response);
+        return;
+      }
       if (path && /^\/events\/[^/]+\/cash-shifts$/.test(path)) {
         await shifts(request, response);
         return;
@@ -233,7 +239,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         await admin(request, response);
         return;
       }
-      if (path !== '/auth/login' && path !== '/auth/logout') {
+      if (path !== '/auth/login' && path !== '/auth/logout' && path !== '/auth/activate') {
         await sales(request, response);
         return;
       }
@@ -270,9 +276,46 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       let body;
       try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))); }
       catch { reply(400, { error: 'JSON inválido' }); return; }
+      const initialAdmin = process.env.VERCEL_ENV === 'production' ? process.env.TUKI_ADMIN_ID : undefined;
+      if (path === '/auth/activate') {
+        // El enlace solo permite crear la primera credencial de la cuenta preasignada.
+        const expected = process.env.TUKI_SETUP_DIGEST;
+        const unavailable = {error:'El enlace de activación no es válido, venció o ya se usó.'};
+        if (!initialAdmin || !expected || !/^[0-9a-f]{64}$/.test(expected) ||
+            typeof body?.token !== 'string' || !/^[\w-]{43}$/.test(body.token) ||
+            !timingSafeEqual(digest(body.token),Buffer.from(expected,'hex'))) {
+          reply(403, unavailable);
+          return;
+        }
+        if (typeof body.password !== 'string' || [...body.password].length < 15 || Buffer.byteLength(body.password) > 512) {
+          reply(400, {error:'Elegí una contraseña de al menos 15 caracteres y hasta 512 bytes.'});
+          return;
+        }
+        if (!allowLogin(request.socket.remoteAddress ?? '', 'activation')) {
+          reply(429, {error:'Demasiados intentos. Intentá más tarde.'});
+          return;
+        }
+        activeVerifications++;
+        try {
+          const {salt,hash} = await hashUserPassword(body.password);
+          const result = await query(
+            "WITH credential AS (" +
+            " INSERT INTO more_price.user_credentials(user_id,password_salt,password_hash)" +
+            " SELECT u.id,$2,$3 FROM more_price.users u JOIN more_price.platform_admins a ON a.user_id=u.id" +
+            " WHERE u.id=$1 AND u.status='ACTIVE' AND u.created_at > now()-interval '7 days'" +
+            " ON CONFLICT(user_id) DO NOTHING RETURNING user_id" +
+            ") INSERT INTO more_price.audit_log(actor_user_id,action,entity_type,entity_id)" +
+            " SELECT user_id,'ADMIN_ACTIVATED','USER',user_id FROM credential RETURNING entity_id",
+            [initialAdmin,salt,hash]);
+          if (!result.rows.length) reply(409,unavailable);
+          else reply(200,{activated:true});
+        } finally { activeVerifications--; }
+        return;
+      }
+      const alias = !!initialAdmin && typeof body?.email === 'string' && body.email.trim().toLowerCase()==='admin';
       if (typeof body?.email !== 'string' || typeof body?.password !== 'string' ||
           Buffer.byteLength(body.password) > 512 || body.email.length > 255 || body.email.includes('\0') ||
-          !/^[^\s@]+@[^\s@]+$/.test(body.email.trim())) {
+          (!alias && !/^[^\s@]+@[^\s@]+$/.test(body.email.trim()))) {
         reply(400, { error: 'Credenciales inválidas' });
         return;
       }
@@ -288,7 +331,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         const { rows: [credential] } = await query(`
           SELECT u.id, c.password_salt, c.password_hash
           FROM more_price.users u JOIN more_price.user_credentials c ON c.user_id=u.id
-          WHERE lower(u.email)=$1 AND u.status='ACTIVE'`, [email]);
+          WHERE ${alias?'u.id=$1::uuid':'lower(u.email)=$1'} AND u.status='ACTIVE'`, [alias?initialAdmin:email]);
         const salt = credential?.password_salt;
         const hash = credential?.password_hash;
         const validFormat = Buffer.isBuffer(salt) && salt.length === 16 && Buffer.isBuffer(hash) && hash.length === 32;

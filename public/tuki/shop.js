@@ -22,7 +22,7 @@ export function prepare(s,url){
   s.supplierId=s.view==='cuentas'?url.searchParams.get('cuenta')||'':'';
   s.canSupply=w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
   for(const p of w.products){
-    p.sample=bySku.get(p.sku)||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
+    p.sample=(!w.drinks.live&&bySku.get(p.sku))||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
     const recent=w.operations.find(o=>o.purchase?.items.some(i=>i.productId===p.id));
     if(recent){
       p.lastCost=recent.purchase.items.find(i=>i.productId===p.id).unitCost;
@@ -46,9 +46,14 @@ export function filters(s,count){
   return `<div class="drink-filters">
     <select data-facet="category" aria-label="Categoría">${option('','Categoría',s.shop.category)}${categories.map(c=>option(c,c,s.shop.category)).join('')}</select>
     <select data-facet="supplier" aria-label="Proveedor">${option('','Proveedor',s.shop.supplier)}${s.w.drinks.suppliers.map(v=>option(v.id,v.name,s.shop.supplier)).join('')}</select>
-  </div><div class="drink-count"><span>${count} ${count===1?'presentación':'presentaciones'} · UYU</span>${s.shop.supplier||s.shop.category||s.shop.search?'<button class="linkbtn" data-reset-drinks>Quitar filtros</button>':'<span>Precios de prueba</span>'}</div>`;
+  </div><div class="drink-count"><span>${count} ${count===1?'presentación':'presentaciones'} · UYU</span>${s.shop.supplier||s.shop.category||s.shop.search?'<button class="linkbtn" data-reset-drinks>Quitar filtros</button>':s.w.drinks.live?'':'<span>Precios de prueba</span>'}</div>`;
 }
 export function more(s,count){
+  if(s.w.drinks.live&&!s.w.products.length){
+    const next=s.canSupply?(s.view==='inventario'?'Usá «Importar productos» para cargar tu catálogo y las existencias iniciales.':
+      '<a class="btn" href="'+esc(href(s,'inventario'))+'">Ir a Productos</a>'):'';
+    return '<p class="drink-empty">Todavía no hay productos. '+next+'</p>';
+  }
   if(!count)return '<p class="drink-empty">No hay bebidas con esos filtros. <button class="linkbtn" data-reset-drinks>Ver todas</button></p>';
   return count>s.shop.limit?'<button class="btn drink-more" data-more-drinks>Ver '+Math.min(count-s.shop.limit,24)+' más</button>':'';
 }
@@ -61,33 +66,35 @@ export function directories(s){
   const clients=s.view==='clientes';
   const rows=clients?s.w.drinks.customers:s.w.drinks.suppliers;
   const cards=rows.map(row=>{
-    const person=clients?data.customers.find(c=>c.id===row.id):data.suppliers.find(v=>v.id===row.id);
+    const person=s.w.drinks.live?null:clients?data.customers.find(c=>c.id===row.id):data.suppliers.find(v=>v.id===row.id);
     const catalog=clients?[]:s.w.products.filter(p=>p.sample?.supplierId===row.id||p.lastSupplier===row.id);
     const purchases=clients?s.w.operations.filter(o=>o.saleId&&o.testCustomer===row.id):[];
     const label=clients?person?.type:person?.days;
-    const tokens=[row.name,row.email,row.city,row.contact,label,row.id,...catalog.map(p=>p.name)].join(' ');
+    const tokens=[row.name,row.email,row.city,row.contact,row.phone,label,row.id,...catalog.map(p=>p.name)].join(' ');
     if(!matching(tokens,s.shop.search))return '';
     const tickets=new Set(purchases.map(o=>o.saleId));
     const returned=clients?s.w.operations.reduce((total,o)=>total+(o.refund&&tickets.has(o.refund.saleId)?Number(o.refund.amount):0),0):0;
     const revenue=purchases.reduce((sum,o)=>sum+Number(o.total),0)-returned;
     const caption=clients?purchases.length+' '+(purchases.length===1?'compra':'compras')+' · '+money(revenue,s.w.event.currency):catalog.length+' presentaciones';
-    const badge=clients?'<span class="drink-avatar">'+esc(row.name.split(' ').slice(0,2).map(x=>x[0]).join(''))+'</span>':
+    const badge=clients||!catalog.length?'<span class="drink-avatar">'+esc(row.name.split(' ').slice(0,2).map(x=>x[0]).join(''))+'</span>':
       '<div class="drink-samples">'+catalog.slice(0,4).map(p=>imageFor(p,true)).join('')+'</div>';
     const action=clients?(s.w.event.role==='VIEWER'?'':'<a class="btn" href="'+link(s,'venta','cliente',row.id)+'">Vender a este cliente</a>'):
       '<a class="btn" href="'+link(s,'inventario','proveedor',row.id)+'">Ver catálogo</a>'+
       (s.canSupply?'<button class="primary" data-buy="'+esc(row.supplierId)+'">Comprar</button>':'');
     const detail=clients&&purchases.length?'<button class="linkbtn" data-op="'+esc(purchases[0].id)+'">Última compra</button>':'';
     return `<article class="panel drink-person">${badge}<h2>${esc(row.name)}</h2>
-      <p>${esc(clients?label:row.contact)} · ${esc(row.city)}</p><p>${esc(row.email)}</p>
+      ${[[clients?label:row.contact,row.city],[row.email,row.phone]].map(group=>group.filter(Boolean).map(esc).join(' · ')).filter(Boolean).map(line=>'<p>'+line+'</p>').join('')}
       ${!clients&&label?'<small>Reparto · '+esc(label)+'</small>':''}
       <strong>${caption}</strong>
       ${clients?'':'<button class="linkbtn" data-statement="'+esc(row.supplierId)+'">Cuenta corriente · '+money(supplierStatement(s.w,row.supplierId).balance)+'</button>'}
       <div>${action}${detail}</div></article>`;
   }).filter(Boolean);
   const title=clients?'clientes':'proveedores';
-  return `<div class="drink-directory"><input type="search" id="drink-search" aria-label="Buscar ${title}" placeholder="${clients?'Buscar por nombre, correo o ciudad':'Buscar por proveedor, bebida o ciudad'}" value="${esc(s.shop.search)}">
-    <small>${cards.length} de ${rows.length} ${title} · Datos ficticios</small>
-    <div class="drink-grid">${cards.join('')||'<p>Sin resultados para esta búsqueda.</p>'}</div></div>`;
+  const create=!clients&&s.w.drinks.live&&s.canSupply?'<div class="inbound-actions"><button class="primary" data-buy="new-supplier">+ Nuevo proveedor</button></div>':'';
+  const empty=!rows.length?'Todavía no hay '+title+' registrados.':'Sin resultados para esta búsqueda.';
+  return `<div class="drink-directory">${create}<input type="search" id="drink-search" aria-label="Buscar ${title}" placeholder="${clients?'Buscar por nombre, correo o ciudad':'Buscar por proveedor, bebida o ciudad'}" value="${esc(s.shop.search)}">
+    <small>${cards.length} de ${rows.length} ${title}${s.w.drinks.live?'':' · Datos ficticios'}</small>
+    <div class="drink-grid">${cards.join('')||'<p>'+empty+'</p>'}</div></div>`;
 }
 export function inventory(s,stockFormLink){
   const rows=filtered(s,s.w.products,s.shop.search);

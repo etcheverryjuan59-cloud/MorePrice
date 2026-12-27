@@ -2,14 +2,17 @@ import pg from 'pg';
 import { createLocalPool } from './local-pool.mjs';
 
 export function applicationPool() {
-  if (!process.env.DATABASE_URL) {
+  const production = process.env.VERCEL && process.env.VERCEL_ENV === 'production';
+  const url = production ? process.env.TUKI_RUNTIME_DATABASE_URL :
+    process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+  if (!url) {
     if (process.env.VERCEL) throw new Error('Configurá DATABASE_URL para MORE PRICE');
     return createLocalPool();
   }
   return new pg.Pool({
     // Neon transaction pooling rejects startup timeout options. Its direct URL
     // preserves these session limits; our application pool remains bounded.
-    connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL,
+    connectionString: url,
     max: 4, idleTimeoutMillis: 10000, connectionTimeoutMillis: 5000,
     application_name: 'more-price',
     // Límites del servidor por sesión: una transacción bloqueada no espera indefinidamente.

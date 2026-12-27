@@ -30,6 +30,7 @@ export function historyView(s){
   const recover=localStorage.getItem(pendingKey(s));
   return `<div class="purchases">
     <div class="inbound-actions">${s.canSupply?'<button class="primary" data-buy="">'+(recover?'Recuperar operación':'+ Nueva compra')+'</button>':''}
+    ${s.canSupply&&s.w.drinks.live?'<button class="btn" data-buy="new-supplier">+ Nuevo proveedor</button>':''}
     <button class="btn" data-export ${!orders.length||s.stale?'disabled':''}>Exportar Excel</button></div>
     <section class="panel buy-overview"><div><small>Total comprado</small><b>${amount(sum(orders))}</b></div>
     <div><small>Salidas de efectivo</small><b>${amount(sum(orders.filter(o=>o.purchase.payment==='CASH'))+disbursed)}</b></div></section>
@@ -134,10 +135,59 @@ export function openSupply({s,api,detail,reload},source,supplierId){
       }
     };
   }
+  if(supplierId==='new-supplier'&&s.w.drinks.live){
+    newSupplier(s,show,error,api,reload);
+    return;
+  }
   if(previous){review(previous,null);return;}
+  if(source==='buy'&&s.w.drinks.live&&!s.w.products.length){
+    show('Nueva compra','<p>Primero cargá los productos en el inventario. Si ya registraste la recepción al importarlos, no la ingreses otra vez.</p>'+link(s,'inventario','Ir a Productos'));
+    return;
+  }
   const submit=(body,back,duplicate)=>review({kind:source,body,key:crypto.randomUUID()},back,duplicate);
   if(source==='buy')purchase(s,supplierId,show,error,submit);
   else importProducts(s,api,show,error,submit);
+}
+
+function newSupplier(s,show,error,api,reload){
+  show('Nuevo proveedor',`<form id="new-supplier">
+    <label>Nombre o razón social<input id="supplier-name" name="name" maxlength="200" required autocomplete="organization"></label>
+    <small>Los demás datos son opcionales.</small>
+    <label>Contacto<input name="contact" maxlength="150"></label>
+    <label>Teléfono<input name="phone" type="tel" maxlength="50"></label>
+    <label>Correo electrónico<input name="email" type="email" maxlength="255"></label>
+    <label>Ciudad<input name="city" maxlength="300"></label>
+    <div class="inbound-actions"><button class="primary" type="submit" id="save-supplier">Guardar proveedor</button></div>
+  </form>`);
+  const form=find('#new-supplier'),save=find('#save-supplier');
+  const dialog=document.getElementById('detail'),close=document.getElementById('close-detail');
+  const prevent=e=>e.preventDefault();
+  let last;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    if(save.disabled)return;
+    const body=Object.fromEntries(new FormData(form));
+    if(!body.name.trim()){error('Ingresá el nombre del proveedor.');return;}
+    const fingerprint=JSON.stringify(body);
+    if(!last||last.fingerprint!==fingerprint)last={fingerprint,key:crypto.randomUUID()};
+    error('');
+    save.disabled=close.disabled=true;
+    dialog.addEventListener('cancel',prevent);
+    try{
+      const result=await api('/events/'+s.w.event.id+'/suppliers','POST',body,last.key);
+      s.shop.search='';
+      await reload();
+      show('Proveedor guardado',`<p>${esc(result.name)}</p>
+        <div class="inbound-actions">${link(s,'proveedores','Ver proveedores')}
+        ${s.w?.products.length?'<button class="primary" data-buy="'+esc(result.supplierId)+'">Nueva compra</button>':link(s,'inventario','Ir a Productos')}</div>`);
+    }catch(ex){
+      error(ex.status&&ex.status<500?ex.message:'No recibimos confirmación. Volvé a guardar con los mismos datos.');
+    }finally{
+      save.disabled=close.disabled=false;
+      dialog.removeEventListener('cancel',prevent);
+    }
+  };
 }
 
 function purchase(s,supplierId,show,error,submit){
