@@ -5,7 +5,9 @@ anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del
 
 ## Tuki · Primera publicación con datos propios · 27/12/2026
 
-Por solicitud expresa de Juan se prepara la publicación de Tuki en producción con usuario `admin`, contraseña elegida por el titular y negocio vacío. Las instrucciones anteriores que limitaban el despliegue a Preview corresponden a etapas históricas. La publicación se hace desde `codex/tuki-prelanzamiento`, sin integrar en `main`.
+Por solicitud expresa de Juan se publicó Tuki en producción con usuario `admin`, contraseña elegida por el titular y negocio vacío. Las instrucciones anteriores que limitaban el despliegue a Preview corresponden a etapas históricas. La publicación se hizo desde `codex/tuki-prelanzamiento`, sin integrar en `main`.
+
+**Verificado en producción**. El 27/12 se promovió la compilación de `f6f774b` en Vercel, después de comprobar la entrada en el despliegue preparado. El enlace estable es [Tuki](https://more-price.vercel.app/app). En una sesión limpia de Edge a 390 px se comprobaron el login sin cuenta Vercel, la activación de usuario y la eliminación del fragmento de la barra de direcciones. El servidor rechazó una clave vacía, la combinación predeterminada y el ingreso de prueba. No se completó el acceso privado del titular ni se simularon ventas en producción. Para futuras publicaciones verificar que el despliegue elegido contenga estos cambios. El dominio aún conserva el nombre del proyecto original.
 
 **Configuración aplicada**. Recurso Neon `tuki-production` independiente de `more-price-preview`. En PostgreSQL 18 se aplicaron el esquema v0.1 y las migraciones hasta v0.7. El servicio usa una conexión directa de rol restringido `tuki_web` con permisos de `backend/production-grants.sql`. En producción la aplicación exige `TUKI_RUNTIME_DATABASE_URL`. No usa el rol propietario de la integración. Se crearon un administrador, el evento activo Tuki, una caja sin fondo y la opción de proveedor Sin especificar. Se comprobó en lectura que había cero productos, inventario, operaciones y credenciales. No se ejecutaron semillas de prueba. El código interno del evento conserva la compatibilidad con los módulos de caja, compras y devoluciones.
 
@@ -104,6 +106,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
 | 2026-12-26 | Codex | `codex/tuki-prelanzamiento` | Devoluciones y anulaciones, reimpresión, conciliación y totales netos | Verificado local, 27 pruebas aprobadas tras corregir y repetir la nueva prueba móvil |
 | 2026-12-19 | Codex | `codex/tuki-prelanzamiento` | Transferencia a Claude sobre `fe6d58a`. Caja terminada, devoluciones y anulaciones pendientes | Revisado estáticamente. Documentación |
 | 2026-12-17 | Codex | `codex/tuki-prelanzamiento` | Reportes, importación, IVA, móvil, demo y recuperación de operaciones | Verificado local, 13 de 13 pruebas en serie |
