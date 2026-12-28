@@ -167,14 +167,16 @@ try{
   assert.equal(await status(admin),200);
   step='restablecer el acceso, cambiar a solo lectura y consultar los movimientos';
   const manage=async action=>{
+    step='gestionar acceso · '+action;
     await admin.tap('[data-team="'+action+'"][data-user="'+userId+'"]');
     await admin.locator(form).waitFor();
     if(action==='role')await admin.selectOption(form+' select','VIEWER');
     await submit(admin,form,team);
-    await admin.locator(form).waitFor({state:'detached'});
+    await admin.locator(form).waitFor({state:'hidden'});
   };
   await manage('restore');
   await manage('role');
+  step='comprobar solo lectura en Caja y Punto de venta';
   await loginInOtherTab(cashier,staffEmail,staffPassword);
   await cashier.goto(view('caja'));
   await cashier.locator('.cash-desk').waitFor();
@@ -184,6 +186,7 @@ try{
   await cashier.getByText('Permiso insuficiente.',{exact:true}).waitFor();
 
   await admin.reload();
+  step='revisar Usuarios en escritorio y tema oscuro';
   await admin.locator('.team-head').waitFor();
   await admin.tap('.topbar [data-theme]');
   await fit(admin);
@@ -191,6 +194,7 @@ try{
   await fit(admin);
   const activity=admin.locator('.team-ops').first();
   if(await activity.count()){
+    step='abrir la actividad filtrada por persona';
     const responsible=new URL(await activity.getAttribute('href'),origin).searchParams.get('responsable');
     await activity.click();
     await admin.locator('#operator-filter').waitFor();

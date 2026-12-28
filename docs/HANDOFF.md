@@ -5,6 +5,10 @@ anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del
 
 ## Tuki · Equipo y responsables de las operaciones · 28/12/2026
 
+**Publicado y verificado en producción sobre `ddeaec0`**. Se preparó el despliegue sin mover el dominio, se validaron el HTML y el módulo de Usuarios, y se promovió a [Tuki](https://tuki-uy.vercel.app/app). Respondieron el login, la interfaz y sus recursos sin caché. El servidor rechazó el acceso al equipo sin sesión, la activación vacía, el origen ajeno y el alta anterior. El acceso de prueba sigue cerrado. Se comprobó en lectura el evento, la cuenta titular activada y el permiso de estado con el rol restringido. Los navegadores pedían iniciar sesión. No se ingresaron credenciales ni se crearon invitaciones, cuentas u operaciones en producción.
+
+**Verificado local**. Pasaron los 30 casos en tandas, 28 pruebas de regresión y las 2 de equipo. La de API usó también el rol restringido. Se verificó por separado la activación móvil del titular. En la ampliación de la prueba móvil del equipo se ajustó una espera para comprobar que el diálogo de reactivación queda oculto al cerrarlo. Se repitió con éxito la secuencia de invitación, cambio de sesión en otra pestaña, suspensión, restablecimiento, rol de lectura y filtro de actividad. El cambio posterior a la compilación se limita a esa prueba y este registro.
+
 Solicitud de Juan en esta rama `codex/tuki-prelanzamiento`. Cada cajero debe ingresar con su cuenta y la operación debe conservar su autor. Publicación en el proyecto existente de Vercel con dominio [Tuki](https://tuki-uy.vercel.app/app), sin integrar a `main`.
 
 - En **Usuarios → Invitar persona** el titular elige nombre, correo y rol. Comparte en privado el enlace generado. No se envían correos. Caduca a las 24 horas, se consume una sola vez y se reemplaza al generar otro. La persona elige su clave de al menos 15 caracteres. El fragmento desaparece de la barra de direcciones. El servidor guarda solo la huella del enlace en la auditoría y excluye la huella de las respuestas del panel.
@@ -126,7 +130,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
-| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Equipo, roles, turnos por cajero, permisos de producción y responsables por operación | Verificado local en PostgreSQL y Edge. Publicación en curso |
+| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Equipo, roles, turnos por cajero y responsables por operación | 30 casos locales aprobados. Verificado acceso y configuración de producción sobre `ddeaec0` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Verificado en producción sobre `dd79bbc` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
 | 2026-12-26 | Codex | `codex/tuki-prelanzamiento` | Devoluciones y anulaciones, reimpresión, conciliación y totales netos | Verificado local, 27 pruebas aprobadas tras corregir y repetir la nueva prueba móvil |
