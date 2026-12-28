@@ -18,7 +18,7 @@ const kinds = {SALE_RETURN:'Devolución',SALE_VOID:'Anulación',CASH_OPEN:'Apert
 const methods = {CASH:'Efectivo',DEBIT:'Débito',CREDIT:'Crédito',QR:'QR',TRANSFER:'Transferencia',OTHER:'Otro'};
 const empty = msg=>'<p class="empty">'+msg+'</p>';
 const header = (title,sub='',actions='')=>'<div class="panel-head"><div><h2>'+title+'</h2>'+(sub?'<p>'+sub+'</p>':'')+'</div></div>'+actions;
-const reportActions = (s,hasRows,extra='')=>'<div class="report-actions">'+extra+'<button type="button" class="btn" data-export '+(!hasRows||s.stale?'disabled':'')+'>Exportar Excel</button></div>';
+const reportActions = (s,hasRows,extra='')=>s.w.cashier?'':'<div class="report-actions">'+extra+'<button type="button" class="btn" data-export '+(!hasRows||s.stale?'disabled':'')+'>Exportar Excel</button></div>';
 export const periodOps = s => s.w.operations.filter(o => s.period!=='hoy' || day(o.at)===day(Date.now()));
 export const href = (s,view,filter='') => '/app?'+new URLSearchParams({evento:s.w.event.id,vista:view,periodo:s.period,...(filter?{filtro:filter}:{})});
 const nav = (s,v,text,cls='btn',filter='')=>'<a data-nav class="'+cls+'" href="'+esc(href(s,v,filter))+'">'+text+'</a>';
@@ -32,15 +32,25 @@ export function login(error=''){
 export function picker(events){
   return '<main class="picker"><div class="between">'+brand+'<button data-theme class="btn" aria-label="Cambiar apariencia">☀ / ☾</button><button data-logout class="btn">'+icon('exit')+'Salir</button></div><div class="intro"><div><h1>Mis eventos</h1><p class="sub">Elegí el evento en el que vas a trabajar.</p></div></div><div class="event-grid">'+(events.map(e=>'<a class="event-card" href="/app?evento='+e.id+'&vista='+(e.role==='OPERATOR'?'venta':'resumen')+'"><div class="between">'+icon('calendar')+'<span class="pill">'+esc(states[e.status])+'</span></div><h2>'+esc(e.name)+'</h2><small>'+date(e.startsAt)+' · '+esc(roles[e.role])+'</small><b>Abrir evento</b></a>').join('')||empty('Todavía no tenés eventos asignados.'))+'</div><button data-reload class="linkbtn section-spacer">'+icon('refresh')+'Actualizar eventos</button></main>';
 }
+const cashierLabels={venta:'Punto de venta',ventas:'Mis ventas',caja:'Mi caja'};
+export function canOpen(w,v){
+ if(w.cashier)return Object.hasOwn(cashierLabels,v);
+ if(!Object.hasOwn(labels,v))return false;
+ if(v==='usuarios')return w.identity.platformAdmin&&w.event.role==='ADMIN';
+ if(v==='venta')return w.event.role!=='VIEWER';
+ return !!w.drinks||!['clientes','proveedores','compras','cuentas'].includes(v);
+}
 export function shell(s,body){
- const {event,identity}=s.w;
- const available=Object.keys(labels).filter(v=>(s.w.drinks||!['clientes','proveedores','compras','cuentas'].includes(v))&&(v!=='usuarios'||(identity.platformAdmin&&event.role==='ADMIN'))&&(v!=='venta'||event.role!=='VIEWER'));
- const links=available.map(v=>nav(s,v,icon(icons[v])+labels[v],s.view===v?'active':'')).join('');
+ const {event,identity,cashier}=s.w;
+ const titles=cashier?cashierLabels:labels;
+ const allowed=canOpen(s.w,s.view);
+ const available=Object.keys(titles).filter(v=>canOpen(s.w,v));
+ const links=available.map(v=>nav(s,v,icon(icons[v])+titles[v],s.view===v?'active':'')).join('');
  const pos=s.view!=='venta'&&event.role!=='VIEWER'?nav(s,'venta',icon('pos')+'Abrir punto de venta','primary'):'';
- const period=!(s.view==='caja'&&s.w.drinks?.shifts)&&['resumen','movimientos','ventas','caja','compras'].includes(s.view)?'<select id="period" aria-label="Período"><option value="evento">Todo el evento</option><option value="hoy" '+(s.period==='hoy'?'selected':'')+'>Hoy</option></select>':'';
+ const period=allowed&&!(s.view==='caja'&&s.w.drinks?.shifts)&&['resumen','movimientos','ventas','caja','compras'].includes(s.view)?'<select id="period" aria-label="Período"><option value="evento">'+(cashier?'Todas mis ventas':'Todo el evento')+'</option><option value="hoy" '+(s.period==='hoy'?'selected':'')+'>Hoy</option></select>':'';
  return `<div class="layout live${s.w.drinks?' drinks-test':''}"><aside class="rail">${brand}<a class="event-switch" href="/app">${icon('calendar')}Mis eventos</a>${s.w.drinks?.live?`<button class="team-self" data-profile><strong>${esc(identity.name)}</strong><small>${identity.platformAdmin?'Titular':roles[event.role]} · #${s.w.userId.slice(-8).toUpperCase()}</small></button>`:''}<nav aria-label="Módulos">${links}</nav><footer><svg aria-hidden="true" width="64" height="38" viewBox="0 0 78 43"><path fill="#078846" d="m2 37 9-12 13-3-9 13zM26 32l13-19 13-3-13 19z"/><path fill="currentColor" d="m50 26 16-23 12-3-16 23z"/></svg></footer></aside>
- <section class="stage"><header class="topbar"><div class="crumb"><button class="mobile-menu" aria-label="Abrir navegación">${icon('menu')}</button><a href="/app">Panel de control</a>${icon('chevron')}<b>${esc(event.name)}</b></div><div class="actions"><span class="operator">${esc(identity.name)}</span><button data-theme class="btn" aria-label="Cambiar apariencia">☀ / ☾</button><button class="btn" data-logout aria-label="Cerrar sesión">${icon('exit')}</button></div></header>
- <div class="live-banner"><h1>${esc(labels[s.view]||'Dashboard')}</h1></div><main class="content"><div class="live-tools">${period}${pos}</div>${s.stale?'<p class="warning" role="alert">Conexión interrumpida. <button class="linkbtn" data-reload>Reintentar</button></p>':''}${body}</main></section></div>`;
+ <section class="stage"><header class="topbar"><div class="crumb"><button class="mobile-menu" aria-label="Abrir navegación">${icon('menu')}</button><a href="/app">${cashier?'Mis eventos':'Panel de control'}</a>${icon('chevron')}<b>${esc(event.name)}</b></div><div class="actions"><span class="operator">${esc(identity.name)}</span><button data-theme class="btn" aria-label="Cambiar apariencia">☀ / ☾</button><button class="btn" data-logout aria-label="Cerrar sesión">${icon('exit')}</button></div></header>
+ <div class="live-banner"><h1>${esc(allowed?titles[s.view]:'Acceso restringido')}</h1></div><main class="content"><div class="live-tools">${period}${pos}</div>${s.stale?'<p class="warning" role="alert">Conexión interrumpida. <button class="linkbtn" data-reload>Reintentar</button></p>':''}${body}</main></section></div>`;
 }
 const hourOfDay=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:zone});
 const shortAmount=new Intl.NumberFormat('es-UY',{notation:'compact',maximumFractionDigits:1});

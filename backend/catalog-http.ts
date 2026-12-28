@@ -1,4 +1,5 @@
 import { loadWorkspace } from './workspace.ts';
+import { cashierWorkspace } from './cashier-workspace.ts';
 import { visibleSku } from './purchases-import.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SaleError, type DatabaseClient, type DatabasePool } from './cash-sale.ts';
@@ -144,9 +145,6 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
       if (!actor) throw new SaleError(401, 'Autenticación requerida');
       const productId = url.searchParams.get('productId') ?? '';
       const accountId = url.searchParams.get('accountId') ?? '';
-      if (match?.[2] === 'ledger' && (!uuid.test(productId) || !uuid.test(accountId))) {
-        throw new SaleError(400, 'productId y accountId deben ser UUID');
-      }
 
       const db = await pool.connect();
       let inTransaction = false;
@@ -163,9 +161,21 @@ export function createCatalogHandler({ pool, authenticate, onError }: CatalogHtt
         inTransaction = true;
         const { rows: [event] } = await db.query(memberEvents + ' AND e.id = $2', [actor, match[1]]);
         if (!event) throw new SaleError(403, 'Sin acceso a este evento');
-        const result = match[2] !== 'ledger' ? await loadCatalog(db, event, actor, match[2] === 'catalog')
-          : await loadLedger(db, match[1], productId, accountId);
-        if (match[2] === 'workspace') Object.assign(result, await loadWorkspace(db, String(event.id), actor));
+        const route = match[2].toLowerCase();
+        let result;
+        if (event.role === 'OPERATOR' && process.env.VERCEL_ENV === 'production') {
+          // La sesión y la membresía determinan el alcance, incluso en solicitudes directas.
+          if (route !== 'workspace') throw new SaleError(403, 'Sin acceso a informes del evento');
+          result = await cashierWorkspace(db, event, actor);
+        } else if (route === 'ledger') {
+          if (!uuid.test(productId) || !uuid.test(accountId)) {
+            throw new SaleError(400, 'productId y accountId deben ser UUID');
+          }
+          result = await loadLedger(db, String(event.id), productId, accountId);
+        } else {
+          result = await loadCatalog(db, event, actor, route === 'catalog');
+          if (route === 'workspace') Object.assign(result, await loadWorkspace(db, String(event.id), actor));
+        }
         await db.query('COMMIT');
         inTransaction = false;
         reply(200, result);

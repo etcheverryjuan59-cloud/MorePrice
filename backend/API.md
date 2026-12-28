@@ -22,7 +22,17 @@ La ruta requiere el esquema v0.1 y la migración v0.2. El servicio controla la t
 
 ## Rutas de lectura de la aplicación
 
-Requieren sesión activa y cualquier rol del evento (ADMIN, OPERATOR o VIEWER). Código en `catalog-http.ts`.
+Las consultas requieren sesión activa y pertenencia al evento. En Tuki de producción, el rol OPERATOR accede a la lista de sus eventos y a su espacio de trabajo. Las rutas de informe `catalog` y `ledger` devuelven 403. ADMIN y VIEWER mantienen la lectura del evento. La prueba aislada de Preview conserva sus permisos de simulación.
+
+### Lectura de un cajero de producción
+
+`GET /events/{eventId}/workspace` responde con `cashier: true` y selecciona las ventas confirmadas del usuario de la sesión, sin tomar la identidad ni el rol de parámetros del navegador. Para vender se incluyen productos vigentes, precios, impuestos y disponibilidad. No contiene totales del evento, inventario histórico, costos, directorios, equipo ni auditoría de otros usuarios.
+
+Las cuentas de efectivo indican si la caja está ocupada mediante `busy`. Solo se incluye `revision` si se puede abrir el turno o ya es propio. Si otra persona tiene la caja abierta, no se entrega su identidad, el detalle del turno ni el saldo. Únicamente en un turno propio abierto se incluyen el saldo y una versión relativa al inicio del turno. Al cerrar, el cajero puede descargar su PDF mientras el cierre siga siendo el último de esa caja. Las ventas se presentan por su importe bruto sin mostrar los reintegros registrados por terceros.
+
+El cajero envía la revisión al abrir y cerrar por `POST /events/{eventId}/cash-shifts`. Para OPEN debe indicar el monto contado y el origen del fondo en `reason`. Para CLOSE debe indicar el `shiftId` propio y justificar las diferencias. La revisión reemplaza a `version` y `previousCloseId` en estas solicitudes. La respuesta se limita a `operationId`, `shiftId` y `after`, también al reintentar con la misma clave. La revisión no otorga permiso para operar. La sesión, el rol y el dueño del turno se comprueban en el servidor.
+
+### Rutas
 
 - `GET /events` lista los eventos a los que tiene acceso el usuario.
 - `GET /events/{eventId}/workspace` reúne el catálogo, las cajas, los movimientos y la identidad para el panel. Selecciona los datos en una transacción de lectura consistente.

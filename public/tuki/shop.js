@@ -19,11 +19,12 @@ export function imageFor(p,compact=false){
 export function prepare(s,url){
   if(!s.w.drinks)return;
   const w=s.w;
-  s.supplierId=s.view==='cuentas'?url.searchParams.get('cuenta')||'':'';
-  s.canSupply=w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
+  s.supplierId=!w.cashier&&s.view==='cuentas'?url.searchParams.get('cuenta')||'':'';
+  s.canSupply=!w.cashier&&w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
   s.canShift=s.canSupply || (w.event.status==='ACTIVE' && w.drinks.live && w.event.role==='OPERATOR');
   for(const p of w.products){
     p.sample=(!w.drinks.live&&bySku.get(p.sku))||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
+    if(w.cashier)continue;
     const recent=w.operations.find(o=>o.purchase?.items.some(i=>i.productId===p.id));
     if(recent){
       p.lastCost=recent.purchase.items.find(i=>i.productId===p.id).unitCost;
@@ -31,6 +32,10 @@ export function prepare(s,url){
     }
   }
   w.products.sort((a,b)=>(a.sample?.order??Infinity)-(b.sample?.order??Infinity));
+  if(w.cashier){
+    s.shop??={category:'',supplier:'',limit:24,search:'',customer:''};
+    return;
+  }
   for(const o of w.operations)if(o.testCustomer)o.customer=customer(s,o.testCustomer)?.name;
   if(!s.shop){
     const selected=customer(s,url.searchParams.get('cliente'));
@@ -43,6 +48,7 @@ export function filtered(s,products,q){
     &&(!q||matching([p.name,p.sku,p.sample?.category,vendor(s,p.sample?.supplierId)?.name].join(' '),q)));
 }
 export function filters(s,count){
+  if(s.w.cashier)return '<div class="drink-count"><span>'+count+' '+(count===1?'presentación':'presentaciones')+' · UYU</span></div>';
   const categories=[...new Set(s.w.products.map(p=>p.sample?.category).filter(Boolean))];
   return `<div class="drink-filters">
     <select data-facet="category" aria-label="Categoría">${option('','Categoría',s.shop.category)}${categories.map(c=>option(c,c,s.shop.category)).join('')}</select>
@@ -59,6 +65,7 @@ export function more(s,count){
   return count>s.shop.limit?'<button class="btn drink-more" data-more-drinks>Ver '+Math.min(count-s.shop.limit,24)+' más</button>':'';
 }
 export function selectCustomer(s,locked){
+  if(s.w.cashier)return '';
   return '<label class="drink-client">Cliente<select aria-label="Cliente del pedido" id="drink-client" '+(locked?'disabled':'')+'>'+
     option('','Consumidor final',s.shop.customer)+s.w.drinks.customers.map(c=>option(c.id,c.name,s.shop.customer)).join('')+'</select></label>';
 }

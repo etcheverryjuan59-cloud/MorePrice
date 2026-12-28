@@ -3,6 +3,17 @@
 Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
 anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
 
+## Tuki · Privacidad por cajero · 28/12/2026
+
+Por indicación de Juan, el rol Cajero de Tuki en producción queda limitado a Punto de venta, Mis ventas y Mi caja. Reemplaza la política anterior de lectura compartida. Administración y Solo lectura mantienen la consulta general. El acceso temporal de demostración de Preview trabaja sobre su entorno de simulación.
+
+- `backend/catalog-http.ts` deriva el permiso de la sesión y del rol vigente del evento en la misma transacción de lectura. El cajero recibe 403 al consultar directamente `catalog` o `ledger`. Su `workspace` usa consultas independientes en `backend/cashier-workspace.ts`. Incluye productos y disponibilidad para vender, sus tickets brutos y el detalle de su turno. Se excluyen costos, directorios, compras, informes, stock histórico, totales generales, reintegros de terceros y operaciones de otros usuarios. No se expone el saldo anterior. La pantalla de una caja ocupada solo informa disponibilidad.
+- Para abrir se ingresa el monto contado y el origen del fondo. Para el cajero, una revisión opaca ligada a la cuenta, usuario, versión y última apertura o cierre sustituye los identificadores del turno anterior y la versión del libro general. El servidor bloquea la cuenta y controla membresía, turno, datos vigentes y reintentos. El historial contable persiste sin redacciones para Administración. Las secuencias del cajero son relativas al inicio de su turno. Al cerrar puede descargar su PDF mientras su cierre sea el más reciente de la caja. La apertura siguiente retira el comprobante de esa vista. Se conserva el ticket de cada venta propia.
+- La interfaz restringe también los enlaces directos y las exportaciones. Si se ingresa o sale en otra pestaña del mismo navegador se descarta la vista anterior. Después de publicar, recargar las pestañas que conserven una versión anterior. Los permisos se aplican en las rutas de servidor aunque haya una página antigua abierta.
+- Sin migración ni nuevos permisos de base de datos. Las pruebas de escritura se ejecutan exclusivamente en PostgreSQL local de QA. Continuidad en `codex/tuki-prelanzamiento` sobre `53a2952` sin integrar en `main`.
+
+**Verificado local**. TypeScript y 30 casos aprobados en tandas. Las pruebas de lectura de archivos y de importación en navegador se repitieron por separado tras exceder el tiempo de espera. En la prueba local de importación se configuró Edge sin aceleración gráfica y con hasta 60 segundos para esperar los controles. Se mantuvieron los tiempos de lectura de archivos y las validaciones de producción. La prueba de API de equipo se ejecutó también con el rol restringido. Se comprobaron dos cajeros homónimos, consultas directas y filtros alterados, ausencia de saldos y movimientos ajenos, reintentos y revisión vencida después de un turno sin movimientos. En Edge a 390 px se probaron dos sesiones, apertura con fondo contado, venta desde Ver pedido, PDF del ticket y del cierre, segunda caja sin acceso al turno, suspensión y restauración. La devolución de QA se hizo desde el turno administrativo y se comprobaron los saldos y existencias finales.
+
 ## Tuki · Equipo y responsables de las operaciones · 28/12/2026
 
 **Publicado y verificado en producción sobre `ddeaec0`**. Se preparó el despliegue sin mover el dominio, se validaron el HTML y el módulo de Usuarios, y se promovió a [Tuki](https://tuki-uy.vercel.app/app). Respondieron el login, la interfaz y sus recursos sin caché. El servidor rechazó el acceso al equipo sin sesión, la activación vacía, el origen ajeno y el alta anterior. El acceso de prueba sigue cerrado. Se comprobó en lectura el evento, la cuenta titular activada y el permiso de estado con el rol restringido. Los navegadores pedían iniciar sesión. No se ingresaron credenciales ni se crearon invitaciones, cuentas u operaciones en producción.
@@ -130,6 +141,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Acceso del cajero limitado a sus tickets, POS y caja propia | Verificado local, publicación en curso |
 | 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Equipo, roles, turnos por cajero y responsables por operación | 30 casos locales aprobados. Verificado acceso y configuración de producción sobre `ddeaec0` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Verificado en producción sobre `dd79bbc` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
@@ -141,7 +153,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 ## Ramas y trabajo en curso
 
-Codex · Equipo y permisos sobre `cc19644` en `codex/tuki-prelanzamiento` por instrucción expresa de Juan. El registro de pruebas y publicación está al inicio.
+Codex · Privacidad del cajero sobre `53a2952` en `codex/tuki-prelanzamiento` por instrucción de Juan. El registro de pruebas y publicación está al inicio.
 
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.

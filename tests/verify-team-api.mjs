@@ -49,8 +49,8 @@ async function restrict(){
 }
 let server,eventId,team,base,admin,accountId,created=false;
 
-async function call(path,cookie,body,{reject=false,race=false,method=body?'POST':'GET',site=origin}={}){
-  const headers={origin:site,'content-type':'application/json','idempotency-key':prefix+randomUUID()};
+async function call(path,cookie,body,{reject=false,race=false,method=body?'POST':'GET',site=origin,key=prefix+randomUUID()}={}){
+  const headers={origin:site,'content-type':'application/json','idempotency-key':key};
   if(cookie)headers.cookie=cookie;
   const response=await fetch(origin+path,{method,headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
   const data=response.status===204?{}:await response.json();
@@ -59,7 +59,7 @@ async function call(path,cookie,body,{reject=false,race=false,method=body?'POST'
     assert(response.status>=400&&response.status<500&&response.status!==429,message);
     assert(!response.headers.has('set-cookie'));
   }else assert(response.ok,message);
-  return {ok:response.ok,data,cookie:response.headers.get('set-cookie')?.split(';')[0]};
+  return {ok:response.ok,status:response.status,data,cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
 const deny=(path,session,body,options)=>call(path,session,body,{...options,reject:true});
 const send=async(path,session,body)=>(await call(path,session,body)).data;
@@ -85,6 +85,14 @@ async function turn(action,shiftId){
   const {balance,version}=w.accounts.find(a=>a.id===accountId);
   return {action,accountId,version:String(version),amount:balance,...(action==='OPEN'?
     {previousCloseId:w.operations.find(o=>o.type==='CASH_CLOSE'&&o.shift?.accountId===accountId)?.id??null}:{shiftId})};
+}
+const till=w=>w.accounts.find(a=>a.id===accountId);
+async function cashierTurn(session,action,shiftId){
+  // El titular aporta el importe de prueba para dejar el saldo intacto. La
+  // aplicación del cajero nunca conoce el saldo anterior a su apertura.
+  const {balance}=till(await workspace(admin));
+  const {revision}=till(await workspace(session));
+  return {action,accountId,revision,amount:balance,...(action==='OPEN'?{reason:'Fondo inicial contado'}:{shiftId})};
 }
 async function privateView(session,role){
   const w=await workspace(session);
@@ -179,25 +187,97 @@ try{
   const refund=shiftId=>({kind:'RETURN',shiftId,accountId,previousCount:0,amount:product.price,
     reason:'Restitución de la prueba local',items:[{productId,quantity:'1',restock:true}]});
   const posted=new Map(),routes=[];
-  async function record(userId,path,body){
-    const data=await send(path,sessions.get(userId),body);
+  const tickets=new Map();
+  async function checkCashier(id,other,{busy=false,shiftId=null,closed=false,sequence=0}={}){
+    // Intentar cambiar el actor desde la URL no debe alterar la autorización.
+    const w=await send(base+'/workspace?userId='+other+'&role=ADMIN&vista=resumen',sessions.get(id));
+    assert.equal(w.cashier,true);
+    assert.equal(w.userId,id);
+    assert(!w.summary&&!w.members?.length&&!w.teamAudit?.length);
+    assert(!w.drinks.customers.length&&!w.drinks.suppliers.length);
+    assert(w.products.some(p=>p.id===productId&&p.price===product.price));
+    assert(w.products.every(p=>!('soldQuantity' in p)&&!('lastCost' in p)));
+    const json=JSON.stringify(w);
+    for(const foreign of [owner,other,...emails,...initial.drinks.suppliers.map(s=>s.supplierId),
+      ...[...posted].filter(([,author])=>author!==id).map(([op])=>op),tickets.get(other)]){
+      if(foreign)assert(!json.includes(foreign),'Se comunicó un identificador o contacto ajeno');
+    }
+    for(const op of w.operations){
+      assert.equal(op.operatorId,id);
+      assert(!op.stock?.length&&!op.refund&&!op.purchase&&!op.supplierPayment);
+      assert(['SALE','CASH_OPEN','CASH_CLOSE'].includes(op.type));
+    }
+    const ownTicket=tickets.get(id);
+    assert.deepEqual(w.operations.filter(o=>o.saleId).map(o=>o.saleId),ownTicket?[ownTicket]:[]);
+    const ownShifts=w.operations.filter(o=>o.shift);
+    assert.equal(ownShifts.length,shiftId?(closed?2:1):0);
+    assert(ownShifts.every(o=>o.shift.shiftId===shiftId));
+    const state=till(w);
+    if(busy)assert.deepEqual(Object.keys(state).sort(),['busy','currency','id','name']);
+    else assert.match(state.revision,/^[\w-]{43}$/);
+    assert.equal(Boolean(state.busy),busy);
+    assert(!('previousCloseId' in state));
+    if(shiftId){
+      const opening=ownShifts.find(o=>o.type==='CASH_OPEN');
+      assert.equal(opening.id,shiftId);
+      assert.equal(String(opening.shift.versionAfter),'0');
+      assert(!('before' in opening.shift)&&!('difference' in opening.shift)&&!opening.cash.length);
+    }
+    if(shiftId&&!closed){
+      assert.equal(state.balance,till(await workspace(admin)).balance);
+      assert.equal(String(state.version),String(sequence));
+    }else assert(!('balance' in state)&&!('version' in state));
+    return state;
+  }
+  async function record(userId,path,body,key){
+    const data=(await call(path,sessions.get(userId),body,{key})).data;
     assert(data.operationId&&!posted.has(data.operationId));
     posted.set(data.operationId,userId);
+    if(path===shifts&&userId!==owner){
+      assert.deepEqual(Object.keys(data).sort(),['after','operationId','shiftId']);
+      assert.equal(data.after,body.amount);
+      assert.deepEqual((await call(path,sessions.get(userId),body,{key})).data,data);
+    }
     return data;
   }
+  const ledger=base+'/ledger?productId='+productId+'&accountId='+accountId;
+  for(const session of [sessionA,sessionB]){
+    for(const route of [base+'/catalog',ledger])assert.equal((await deny(route,session)).status,403);
+  }
+  for(const route of [base+'/catalog',ledger])await send(route,admin);
+  // Sin movimientos entre apertura y cierre, la versión contable se mantiene.
+  // La frontera nueva igual debe impedir una apertura con una revisión antigua.
+  const staleOpen=await cashierTurn(sessionA,'OPEN');
+  const empty=await record(owner,shifts,await turn('OPEN'));
+  await record(owner,shifts,await turn('CLOSE',empty.shiftId));
+  await deny(shifts,sessionA,staleOpen);
   // Dos personas homónimas usan la misma caja en turnos consecutivos.
   for(const [actor,other] of [[a,b],[b,a]]){
     const mine=sessions.get(actor),theirs=sessions.get(other);
-    const {shiftId}=await record(actor,shifts,await turn('OPEN'));
+    await checkCashier(actor,other);
+    const opening=await cashierTurn(mine,'OPEN');
+    await deny(shifts,mine,{...opening,reason:''});
+    await deny(shifts,mine,{...await turn('OPEN'),reason:'Fondo inicial contado'});
+    await deny(shifts,theirs,opening);
+    const openKey=prefix+randomUUID();
+    const opened=await record(actor,shifts,opening,openKey);
+    const {shiftId}=opened;
+    await checkCashier(actor,other,{shiftId});
+    await checkCashier(other,actor,{busy:true});
+    const staleClose=await cashierTurn(mine,'CLOSE',shiftId);
     await deny(team,admin,{action:'role',userId:actor,role:'VIEWER'});
     await deny(team,admin,{action:'suspend',userId:actor});
-    await deny(shifts,theirs,await turn('OPEN'));
-    await deny(shifts,theirs,await turn('CLOSE',shiftId));
+    await deny(shifts,theirs,await cashierTurn(theirs,'OPEN'));
+    await deny(shifts,theirs,await cashierTurn(theirs,'CLOSE',shiftId));
     await deny(sales,theirs,sale(shiftId));
     for(const action of ['IN','OUT'])await deny(shifts,mine,{...await turn(action,shiftId),amount:'1.0000',reason:'Manual'});
     await deny(base+'/purchases',mine,purchase);
     // El identificador que manda el cliente jamás reemplaza a la sesión.
     const sold=await record(actor,sales,{...sale(shiftId),userId:other,operatorId:owner});
+    tickets.set(actor,sold.saleId);
+    await checkCashier(actor,other,{shiftId,sequence:1});
+    await checkCashier(other,actor,{busy:true});
+    await deny(shifts,mine,staleClose);
     const route=base+'/sales/'+sold.saleId+'/refunds';
     routes.push(route);
     await deny(route,mine,refund(shiftId));
@@ -205,16 +285,23 @@ try{
       FROM more_price.sales s JOIN more_price.inventory_movements i USING(operation_id)
       JOIN more_price.financial_movements f USING(operation_id) WHERE s.operation_id=$1`,[sold.operationId]);
     assert.deepEqual(rows,[{seller:actor,stock:actor,cash:actor}]);
-    await record(actor,shifts,await turn('CLOSE',shiftId));
+    await record(actor,shifts,await cashierTurn(mine,'CLOSE',shiftId),prefix+randomUUID());
+    await checkCashier(actor,other,{shiftId,closed:true});
+    await checkCashier(other,actor);
+    assert.deepEqual((await call(shifts,mine,opening,{key:openKey})).data,opened);
   }
   const {shiftId}=await record(owner,shifts,await turn('OPEN'));
   for(const path of routes)await record(owner,path,refund(shiftId));
   await record(owner,shifts,await turn('CLOSE',shiftId));
+  await checkCashier(a,b);
+  await checkCashier(b,a);
 
   await update('role',a,'VIEWER');
   await deny(base+'/workspace',sessionA);
   const reader=await login(a,emails[1],passwordA);
   await privateView(reader,'VIEWER');
+  assert((await send(base+'/catalog',reader)).summary);
+  await send(ledger,reader);
   await deny(shifts,reader,await turn('OPEN'));
   await deny(sales,reader,sale(shiftId));
   await deny(base+'/purchases',reader,purchase);
@@ -222,6 +309,7 @@ try{
   await deny(base+'/workspace',sessionB);
   const manager=await login(b,emails[2],passwordB);
   await privateView(manager,'ADMIN');
+  assert.equal((await workspace(manager)).operations.length,initial.operations.length+posted.size);
   await update('suspend',b);
   await deny(base+'/workspace',manager);
   await deny('/auth/login',null,{email:emails[2],password:passwordB});
@@ -243,12 +331,14 @@ try{
       assert(final.teamAudit.some(x=>x.userId===userId&&x.action===action&&x.actorId===actorId),action);
     }
   }
-  console.log('OK · invitaciones personales, permisos, sesiones revocadas, dos cajeros, turnos y responsables. Saldo y stock restituidos.');
+  console.log('OK · dos cajeros aislados, consultas e informes protegidos, turnos, reintentos, responsables y sesiones revocadas. Saldo y stock restituidos.');
 }finally{
   try{
     if(admin&&server&&!server.killed){
       for(const row of (await openRows()).filter(r=>r.key.startsWith(prefix))){
-        await send(base+'/cash-shifts',sessions.get(row.user_id),await turn('CLOSE',row.id));
+        const session=sessions.get(row.user_id);
+        await send(base+'/cash-shifts',session,row.user_id===owner?
+          await turn('CLOSE',row.id):await cashierTurn(session,'CLOSE',row.id));
       }
     }
   }finally{

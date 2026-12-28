@@ -18,6 +18,7 @@ function decimal(value){
 }
 
 export function buildReport(s, XLSX){
+  if(s.w.cashier)throw Error('Permiso insuficiente.');
   const {event,products}=s.w;
   const book=XLSX.utils.book_new();
   const actors=s.w.drinks?.live?new Map(s.w.operations.map(o=>[o.id,o.operatorId])):null;
@@ -138,6 +139,7 @@ async function workbookLibrary(){
 }
 
 export async function downloadReport(s){
+  if(s.w.cashier)throw Error('Permiso insuficiente.');
   const XLSX=await workbookLibrary();
   const book=buildReport(s,XLSX);
   const period=['inventario','cuentas'].includes(s.view)?'actual':s.view==='caja'&&s.filter==='saldo'?'saldo':s.period==='hoy'?'hoy':'evento';

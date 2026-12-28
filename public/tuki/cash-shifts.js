@@ -34,35 +34,39 @@ function items(report){
 export function cashView(s){
   const a=account(s);
   if(!a)return '<p>No hay una caja activa en UYU.</p>';
+  const toolbar=`<div class="cash-toolbar">${s.w.accounts.length>1?`<select aria-label="Caja" id="shift-account">${s.w.accounts.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:`<b>${esc(a.name)}</b>`}
+      <button class="btn" data-reload>Actualizar</button></div>`;
+  const cashier=s.w.cashier;
+  if(cashier&&a.busy)return `<div class="cash-desk">${toolbar}
+    <section class="cash-banner"><span class="cash-status">Caja ocupada</span>
+      <span>Cuando se libere, actualizá para abrir tu turno.</span></section></div>`;
   const list=shifts(s.w,a.id),active=list.find(t=>!t.close),past=list.filter(t=>t.close);
   const report=active?shiftReport(s.w,active):null;
   const pending=localStorage.getItem(storage(s,a));
   const enabled=s.canShift&&!s.stale;
-  const manual=s.canSupply?button('IN','+ Ingreso')+button('OUT','− Retiro'):'';
+  const manual=!cashier&&s.canSupply?button('IN','+ Ingreso')+button('OUT','− Retiro'):'';
   const intro=!s.canShift?'Solo lectura':s.canSupply?'Abrí un turno para cobrar o pagar en efectivo.':'Abrí tu turno para cobrar en efectivo.';
   const actions=(!enabled?'':pending?button('RETRY','Recuperar operación','primary'):!report?button('OPEN','Abrir turno','primary'):
     active.open.mine?manual+button('CLOSE','Arqueo y cierre','primary'):'<p>Este turno lo opera otro cajero. Cuando cierre, actualizá para abrir el tuyo.</p>');
-  return `<div class="cash-desk">
-    <div class="cash-toolbar">${s.w.accounts.length>1?`<select aria-label="Caja" id="shift-account">${s.w.accounts.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:`<b>${esc(a.name)}</b>`}
-      <button class="btn" data-reload>Actualizar</button></div>
+  return `<div class="cash-desk">${toolbar}
     <section class="cash-banner">
       <span class="cash-status">${report?'Turno abierto':'Turno cerrado'}</span>
-      <small>${report?'Efectivo esperado':'Saldo en caja'}</small>
-      <strong>${cashText(a.balance)}</strong>
+      ${cashier&&!report?'':`<small>${report?'Efectivo esperado':'Saldo en caja'}</small>
+      <strong>${cashText(a.balance)}</strong>`}
       <span>${report?esc(report.openedBy)+' · Desde '+stamp(report.openedAt):intro}</span>
     </section>
     <div class="shift-actions">${actions}</div>
     ${report?`<section class="panel"><h2>Resumen del turno</h2>${info(report)}</section>
       <section class="panel">${items(report)}</section>`:''}
-    <section class="panel past-shifts">
-      <h2>Cierres anteriores</h2>
+    ${cashier&&!past.length?'':`<section class="panel past-shifts">
+      <h2>${cashier?'Mi último cierre':'Cierres anteriores'}</h2>
       ${past.map(({open,close})=>`<div class="past-shift">
         <div><strong>${stamp(close.at)}</strong><small>${esc(shiftOperator(s.w,close))} · Turno ${ref(open.id)}</small></div>
         <div><b>${cashText(close.shift.after)}</b><small>${difference(close.shift.difference)}</small></div>
         <div><button class="btn" data-shift-details="${open.id}">Ver cierre</button>${pdfButton(open.id)}</div>
       </div>`).join('')||'<p>Acá vas a poder consultar y descargar cada cierre.</p>'}
-    </section>
-    <details class="cash-history"><summary>Ver todos los movimientos de caja</summary>${ledger({...s,filter:'saldo',period:'evento'})}</details>
+    </section>`}
+    ${cashier?'':`<details class="cash-history"><summary>Ver todos los movimientos de caja</summary>${ledger({...s,filter:'saldo',period:'evento'})}</details>`}
   </div>`;
 }
 const labels={OPEN:'Abrir turno',IN:'Registrar ingreso',OUT:'Registrar retiro',CLOSE:'Arqueo y cierre'};
@@ -83,6 +87,8 @@ function closed(report){
 export async function handleShift({s,detail,api,reload},control){
   if(!s.w?.drinks?.shifts)return;
   const a=account(s),all=shifts(s.w,a.id),active=all.find(t=>!t.close);
+  const cashier=s.w.cashier;
+  if(cashier&&a.busy)throw Error('Caja ocupada. Actualizá antes de continuar.');
   const dialog=document.querySelector('#detail'),find=selector=>dialog.querySelector(selector);
   const show=(title,body)=>{
     detail(`<div id="inbound" class="cash-dialog"><h2>${title}</h2>${body}</div>`);
@@ -102,25 +108,27 @@ export async function handleShift({s,detail,api,reload},control){
   const pending=JSON.parse(localStorage.getItem(key)||'null');
   const action=pending?.body.action||control.dataset.shift;
   const opening=action==='OPEN',closing=action==='CLOSE',count=opening||closing;
-  if(!count&&!s.canSupply){
+  if(!count&&(cashier||!s.canSupply)){
     // Un movimiento manual pendiente de un rol anterior requiere consultar el historial.
     if(pending)localStorage.removeItem(key);
     throw Error('Solo administración puede hacer ingresos o retiros. Actualizá y revisá el historial de caja.');
   }
-  const before=units(a.balance);
+  const blind=opening&&cashier;
+  const before=blind||pending?null:units(a.balance);
   const report=closing&&active?shiftReport(s.w,active):null;
-  let amount=opening?inputValue(a.balance):'',reason='',byNotes=false,notes={};
+  let amount=opening&&!blind?inputValue(a.balance):'',reason='',byNotes=false,notes={};
   function edit(){
     const noteFields=faces.map(v=>`<label>$ ${v.toLocaleString('es-UY')}<input inputmode="numeric" data-face="${v}" placeholder="0" value="${notes[v]??''}"></label>`).join('');
     show(labels[action],`<p>${esc(a.name)} · ${esc(shiftOperator(s.w,{operator:s.w.identity.name,operatorId:s.w.userId}))}</p>
       ${closing?`<details><summary>Revisar el turno · ${report.movements.length} movimientos</summary>${info(report)}</details>
       <label>Forma de arqueo<select id="shift-mode"><option value="total">Ingresar total contado</option><option value="notes" ${byNotes?'selected':''}>Contar billetes y monedas</option></select></label>
       <div class="cash-faces" ${byNotes?'':'hidden'}>${noteFields}</div>`:''}
-      ${opening?'<p>Ingresá el efectivo total con el que empezás. Si coincide con el saldo anterior se conserva sin sumarlo otra vez.</p>':''}
+      ${blind?'<p>Contá el efectivo que recibiste e indicá de dónde proviene. Si empezás sin efectivo, ingresá 0.</p>':
+        opening?'<p>Ingresá el efectivo total con el que empezás. Si coincide con el saldo anterior se conserva sin sumarlo otra vez.</p>':''}
       <label id="shift-amount-label" ${byNotes?'hidden':''}>${names[action]} · UYU
         <input inputmode="decimal" id="shift-amount" placeholder="0,00" autocomplete="off" value="${esc(amount)}"></label>
       <div id="shift-impact" class="supply-impact" aria-live="polite"></div>
-      <label><span id="shift-reason-label">Motivo</span><input id="shift-reason" maxlength="500" value="${esc(reason)}" placeholder="${count?'Explicá cualquier diferencia':'Ej. cambio para la barra'}"></label>
+      <label><span id="shift-reason-label">Motivo</span><input id="shift-reason" maxlength="500" value="${esc(reason)}" placeholder="${blind?'Ej. fondo recibido de administración':count?'Explicá cualquier diferencia':'Ej. cambio para la barra'}"></label>
       <p role="alert" class="supply-error"></p><button class="primary" id="review-shift">Revisar ${closing?'cierre':opening?'apertura':'movimiento'}</button>`);
     const field=find('#shift-amount'),comment=find('#shift-reason'),next=find('#review-shift');
     function update(){
@@ -142,9 +150,10 @@ export async function handleShift({s,detail,api,reload},control){
       if(after!==null&&after<0n)error='El retiro supera el efectivo disponible.';
       if(after!==null&&after>=10n**18n)error='El saldo supera el máximo de caja.';
       if(!count&&value===0n)error='El importe debe ser mayor que cero.';
-      const explanation=!count||after!==null&&after!==before;
-      find('#shift-reason-label').textContent=explanation?(count?'Motivo de la diferencia · obligatorio':'Motivo · obligatorio'):'Observaciones (opcional)';
-      find('#shift-impact').innerHTML=row(closing?'Efectivo esperado':opening?'Saldo anterior':'Disponible',cashText(before))+
+      const explanation=blind||!count||after!==null&&after!==before;
+      find('#shift-reason-label').textContent=blind?'Origen del fondo · obligatorio':explanation?(count?'Motivo de la diferencia · obligatorio':'Motivo · obligatorio'):'Observaciones (opcional)';
+      find('#shift-impact').innerHTML=blind?(after===null?'':row(names[action],cashText(after))):
+        row(closing?'Efectivo esperado':opening?'Saldo anterior':'Disponible',cashText(before))+
         (after===null?'':count?row(names[action],cashText(after))+row(opening?'Ajuste inicial':'Arqueo',difference(decimal(after-before))):row('Saldo posterior',cashText(after)));
       find('.supply-error').textContent=error;
       next.disabled=!!error||value===null||explanation&&!reason.trim();
@@ -157,8 +166,9 @@ export async function handleShift({s,detail,api,reload},control){
     next.onclick=()=>{
       const value=update();
       if(next.disabled)return;
-      const body={action,accountId:a.id,version:String(a.version),amount:decimal(value),reason:reason.trim(),
-        ...(opening?{previousCloseId:all.find(t=>t.close)?.close.id??null}:{shiftId:active.open.id}),
+      const body={action,accountId:a.id,amount:decimal(value),reason:reason.trim(),
+        ...(cashier?{revision:a.revision}:{version:String(a.version)}),
+        ...(opening?cashier?{}:{previousCloseId:all.find(t=>t.close)?.close.id??null}:{shiftId:active.open.id}),
         ...(byNotes?{denominations:notes}:{})};
       review({body,key:crypto.randomUUID()},false);
     };
@@ -167,16 +177,16 @@ export async function handleShift({s,detail,api,reload},control){
 
   function review(record,retry){
     const {body}=record,value=units(body.amount);
-    const after=count?value:action==='IN'?before+value:before-value;
-    const delta=after-before;
+    const after=retry||blind?null:count?value:action==='IN'?before+value:before-value;
+    const delta=after===null?null:after-before;
     show(retry?'Recuperar operación':'Revisá los datos',`<p>${labels[action]} · ${esc(a.name)}</p>
       <div class="supply-impact">
-        ${retry?'':row(closing?'Efectivo esperado':'Saldo anterior',cashText(before))}
+        ${after===null?'':row(closing?'Efectivo esperado':'Saldo anterior',cashText(before))}
         ${row(names[action],cashText(value))}
-        ${retry?'':count?row('Diferencia',difference(decimal(delta))):row('Saldo posterior',cashText(after))}
+        ${after===null?'':count?row('Diferencia',difference(decimal(delta))):row('Saldo posterior',cashText(after))}
       </div>
       ${body.reason?`<p>${esc(body.reason)}</p>`:''}
-      ${!retry&&count&&delta!==0n?'<p>Se registrará el ajuste y el saldo quedará en el importe contado.</p>':''}
+      ${count&&delta!==null&&delta!==0n?'<p>Se registrará el ajuste y el saldo quedará en el importe contado.</p>':''}
       ${retry?'<p>No se recibió la confirmación. Volvé a consultar con los mismos datos para evitar duplicados.</p>':''}
       <p class="supply-error" role="alert"></p>
       <div class="shift-actions">${retry?'':'<button class="btn" id="edit-shift">Editar</button>'}

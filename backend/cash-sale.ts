@@ -91,13 +91,17 @@ export async function confirmCashSale(pool: DatabasePool, actorId: string, reque
   try {
     await query('BEGIN ISOLATION LEVEL READ COMMITTED');
     const permission = await query(`
-      SELECT e.status FROM more_price.event_users eu
+      SELECT e.status,eu.role FROM more_price.event_users eu
       JOIN more_price.users u ON u.id = eu.user_id
       JOIN more_price.events e ON e.id = eu.event_id
       WHERE eu.event_id = $1 AND eu.user_id = $2
         AND eu.role IN ('ADMIN', 'OPERATOR') AND u.status = 'ACTIVE'
       FOR SHARE OF eu, u, e`, [event, actor]);
     if (!permission.rows.length) throw new SaleError(403, 'Usuario sin permiso de venta');
+    if (process.env.VERCEL_ENV === 'production' && permission.rows[0].role === 'OPERATOR'
+        && (event !== process.env.TUKI_SHIFT_EVENT || testCustomer)) {
+      throw new SaleError(403, 'Venta no habilitada para este acceso');
+    }
     await lockCashRequest(client, event, key);
     // Los contactos del catálogo de simulación se identifican solo dentro de su evento.
     if (testCustomer) {

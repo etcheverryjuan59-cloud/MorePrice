@@ -31,6 +31,7 @@ export function remaining(sale,prior){
   }).filter(i=>i.available>0n);
 }
 function action(s,sale,prior){
+  if(s.w.cashier)return '';
   if(!accountFor(sale)||sale.currency!=='UYU')return '<small>Solo ventas en efectivo en UYU.</small>';
   if(prior.length&&!remaining(sale,prior).length)return '<b class="refund-done">Sin saldo por devolver</b>';
   if(!s.canSupply||s.stale||localStorage.getItem(storage(s)))return '';
@@ -47,46 +48,53 @@ function receipt(op){
     ${pdfButton(op.id)}</div>`;
 }
 export function refundDetail(s,op){
+  if(s.w.cashier)return '';
   if(op.refund)return `<p>Ticket ${ref(op.refund.saleId)}</p>${receipt(op)}<button class="btn" data-op="${op.refund.originalId}">Ver venta original</button>`;
   if(!op.saleId||!s.w.drinks?.shifts)return '';
   const prior=history(s.w,op);
   return `<section class="refund-detail">${action(s,op,prior)}${prior.map(receipt).join('')}</section>`;
 }
 export function salesView(s){
-  const ops=periodOps(s),sales=ops.filter(o=>o.saleId&&o.currency==='UYU'),returns=ops.filter(o=>o.refund);
+  const {cashier,userId}=s.w;
+  const ops=periodOps(s);
+  const sales=ops.filter(o=>o.saleId&&o.currency==='UYU'&&(!cashier||o.operatorId===userId));
+  const returns=cashier?[]:ops.filter(o=>o.refund);
   const gross=sales.reduce((sum,o)=>sum+units(o.total),0n);
   const refunded=returns.reduce((sum,o)=>sum+units(o.refund.amount),0n);
   const bySale=new Map();
-  for(const o of s.w.operations)if(o.refund){
+  if(!cashier)for(const o of s.w.operations)if(o.refund){
     const id=o.refund.saleId;
     if(!bySale.has(id))bySale.set(id,[]);
     bySale.get(id).push(o);
   }
-  const pending=localStorage.getItem(storage(s));
+  const pending=!cashier&&localStorage.getItem(storage(s));
   const cards=sales.map(o=>{
     const prior=bySale.get(o.saleId)||[];
     const amount=prior.reduce((n,r)=>n+units(r.refund.amount),0n);
     const status=!prior.length?'':prior[0].refund.full?(prior.every(r=>r.refund.kind==='VOID')?'Anulada':'Reintegrada'):'Corrección parcial';
     return `<article class="refund-sale" data-search="${esc(o.saleId+' '+o.id)}">
       <div class="shift-row"><b>Ticket ${ref(o.saleId)}</b><strong>${cashText(o.total)}</strong></div>
-      <small>${stamp(o.at)} · ${esc(s.w.drinks?.live?[o.customer,personLabel(o.operator,o.operatorId)].filter(Boolean).join(' · '):o.customer||o.operator)}</small>
+      <small>${stamp(o.at)}${cashier?'':' · '+esc(s.w.drinks?.live?[o.customer,personLabel(o.operator,o.operatorId)].filter(Boolean).join(' · '):o.customer||o.operator)}</small>
       <p>${o.items.map(i=>fmt(qty(i.quantity))+' × '+esc(i.name)).join(' · ')}</p>
       ${prior.length?`<div class="refund-caption">${status} · Neto ${cashText(units(o.total)-amount)}</div>`:''}
       <div class="shift-actions"><button class="btn" data-op="${o.id}">Ver detalle</button>${action(s,o,prior)}</div></article>`;
   });
+  const ownSummary=`<section class="cash-banner"><small>Mis ventas brutas · ${s.period==='hoy'?'Hoy':'Todo el período'}</small>
+    <strong>${cashText(gross)}</strong>
+    <span>${sales.length} ${sales.length===1?'ticket':'tickets'} · Sin descontar reintegros</span></section>`;
   return `<div class="cash-desk refund-list">
-    <section class="cash-banner"><small>Ventas netas · ${s.period==='hoy'?'Hoy':'Todo el evento'}</small>
+    ${cashier?ownSummary:`<section class="cash-banner"><small>Ventas netas · ${s.period==='hoy'?'Hoy':'Todo el evento'}</small>
       <strong>${cashText(gross-refunded)}</strong>
       ${row('Ventas brutas · '+sales.length,cashText(gross))}
-      ${row('Reintegros · '+returns.length,cashText(refunded))}</section>
+      ${row('Reintegros · '+returns.length,cashText(refunded))}</section>`}
     ${pending&&s.canSupply?'<button class="primary" data-refund="retry">Recuperar reintegro</button>':''}
     ${s.canSupply?shiftWarning(s,s.w.accounts[0]?.id):''}
     <div class="cash-toolbar"><button class="btn" data-reload>Actualizar</button>
-      <button class="btn" data-export ${s.stale||!sales.length&&!returns.length?'disabled':''}>Exportar Excel</button></div>
+      ${cashier?'':`<button class="btn" data-export ${s.stale||!sales.length&&!returns.length?'disabled':''}>Exportar Excel</button>`}</div>
     ${returns.length?`<details class="panel cash-history-refunds"><summary>Reintegros del período (${returns.length})</summary>
       ${returns.map(o=>`<div class="refund-past"><button class="linkbtn" data-op="${o.id}">${label(o.refund.kind)} · ${ref(o.refund.saleId)}<small>${stamp(o.at)} · ${cashText(o.refund.amount)}</small></button>${pdfButton(o.id)}</div>`).join('')}</details>`:''}
     <section class="panel"><h2>Tickets de venta</h2>
-      <input type="search" id="refund-search" placeholder="Ticket, producto o cliente" aria-label="Buscar ventas">
+      <input type="search" id="refund-search" placeholder="${cashier?'Ticket o producto':'Ticket, producto o cliente'}" aria-label="Buscar ventas">
       ${cards.join('')}<p id="refund-empty" ${cards.length?'hidden':''}>No hay ventas para esta búsqueda o período.</p>
     </section></div>`;
 }
@@ -103,7 +111,7 @@ export function filterSales(value){
 }
 
 export function handleRefund({s,detail,api,reload},control){
-  if(!s.w.drinks?.shifts)return;
+  if(s.w.cashier||!s.w.drinks?.shifts)return;
   const dialog=document.querySelector('#detail'),find=sel=>dialog.querySelector(sel);
   const show=(title,body)=>{
     detail(`<div id="inbound" class="cash-dialog refund-dialog"><h2>${title}</h2>${body}</div>`);

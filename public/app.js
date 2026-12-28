@@ -31,14 +31,33 @@ if(s.view==='movimientos')s.responsible=url.searchParams.get('responsable')||'';
 const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&['compras','cuentas','caja','ventas'].includes(s.view);
 let busy=false, pending, receipt, query='';
 const hiddenSeries=new Set();
+// Una cookie es común a las pestañas. No conservar en pantalla los datos
+// del usuario anterior después de ingresar o salir en otra pestaña de Tuki.
+let leaving=false;
+const accountSignal='tuki.account.changed';
+function leaveWorkspace(){
+ if(leaving)return;
+ leaving=true;
+ dialog.close();sheet.close();
+ root.replaceChildren();sheetBody.replaceChildren();
+ document.querySelector('#detail-content').replaceChildren();
+ document.querySelector('#notice').textContent='';
+ location.replace('/app');
+}
+function signalAccountChange(){
+ localStorage.setItem(accountSignal,crypto.randomUUID());
+}
+window.addEventListener('storage',e=>{
+ if(e.key===accountSignal&&(signedIn||s.w))leaveWorkspace();
+});
+window.addEventListener('pageshow',e=>{
+ if(e.persisted&&(signedIn||s.w))leaveWorkspace();
+});
 async function api(path,method='GET',body,key){
  const expected=s.w?.userId&&!['/auth/login','/auth/activate','/auth/team-activate'].includes(path)?{'X-Tuki-User':s.w.userId}:{};
  const r=await fetch(path,{method,headers:{...expected,...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
  const data=await r.json().catch(()=>({}));
- if(r.status===401&&expected['X-Tuki-User']){
-   dialog.close();sheet.close();
-   location.replace('/app');
- }
+ if(r.status===401&&expected['X-Tuki-User'])leaveWorkspace();
  if(!r.ok)throw Object.assign(new Error(data.error||'Error de conexión'),{status:r.status});
  return data;
 }
@@ -129,9 +148,14 @@ function labelTableFields(container){
  }
 }
 function render(){
+ if(leaving||!s.w)return;
+ if(!view.canOpen(s.w,s.view)){
+   root.innerHTML=view.shell(s,'<p>Permiso insuficiente.</p>');
+   return;
+ }
  const inventory=state=>state.w.drinks?shop.inventory(state,p=>'<button class="linkbtn" data-product="'+p.id+'">'+(state.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button>'):view.inventory(state);
- const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:s.w.drinks?.shifts?cashView:view.ledger,ventas:s.w.drinks?.shifts?salesView:view.ledger,movimientos:view.ledger,usuarios:s.w.drinks?.live?teamView:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view]||view.dashboard;
- root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
+ const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:(s.w.cashier||s.w.drinks?.shifts)?cashView:view.ledger,ventas:(s.w.cashier||s.w.drinks?.shifts)?salesView:view.ledger,movimientos:view.ledger,usuarios:s.w.drinks?.live?teamView:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view];
+ root.innerHTML=view.shell(s,f(s));
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
    if(receipt){
@@ -209,9 +233,14 @@ async function load(){
  if(!event){const data=await api('/events');root.innerHTML=view.picker(data.events);await accountAppearance();return;}
  s.w=await api('/events/'+event+'/workspace');s.stale=false;await accountAppearance();
  shop.prepare(s,url);
- s.stockReceipts=JSON.parse(sessionStorage.getItem(storage()+':restocks')||'{}');
- const saved=JSON.parse(localStorage.getItem(storage())||'{}');pending=saved.pending;receipt=saved.receipt;
- if(s.w.drinks&&s.view==='venta'){
+ s.stockReceipts=s.w.cashier?{}:JSON.parse(sessionStorage.getItem(storage()+':restocks')||'{}');
+ if(s.view==='venta'&&view.canOpen(s.w,s.view)){
+   const saved=JSON.parse(localStorage.getItem(storage())||'{}');
+   pending=saved.pending;
+   receipt=saved.receipt;
+   if(s.w.cashier&&receipt&&!s.w.operations.some(o=>o.id===receipt.operationId&&o.saleId&&o.operatorId===s.w.userId))receipt=null;
+ }
+ if(s.w.drinks&&!s.w.cashier&&s.view==='venta'){
    const key=storage()+':buyer';
    const id=pending?pending.body.testCustomer:url.searchParams.get('cliente')||sessionStorage.getItem(key);
    s.shop.customer=shop.customer(s,id)?.id||'';
@@ -220,9 +249,11 @@ async function load(){
      if(!pending&&!receipt)sessionStorage.setItem(key,s.shop.customer);
    }
  }
- const draft=JSON.parse(sessionStorage.getItem(storage()+':draft')||'[]');
- if(!cart.size&&!receipt)for(const [id,q] of draft)if(wellFormedDraft(id,q))cart.set(id,q);
- if(pending)for(const i of pending.body.items)cart.set(i.productId,Number(i.quantity));
+ if(s.view==='venta'&&view.canOpen(s.w,s.view)){
+   const draft=JSON.parse(sessionStorage.getItem(storage()+':draft')||'[]');
+   if(!cart.size&&!receipt)for(const [id,q] of draft)if(wellFormedDraft(id,q))cart.set(id,q);
+   if(pending)for(const i of pending.body.items)cart.set(i.productId,Number(i.quantity));
+ }
  render();
  }catch(e){if(e.status===401){signedIn=false;s.w=null;renderLogin();}else if(!event&&!s.w){renderLogin();notify('El servicio de cuentas no está disponible. Podés entrar a la demo.');}else if(s.w&&!e.status){s.stale=true;render();}else{root.innerHTML='<main class="loading">'+view.esc(e.message)+' <a href="/app">Mis eventos</a> <button data-reload>Reintentar</button></main>';}}
 }
@@ -250,6 +281,7 @@ document.addEventListener('click',async e=>{
      document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme);
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
    }
+   if(s.w?.cashier&&b.matches('[data-export],[data-import],[data-load-products],[data-buy],[data-settle],[data-statement],[data-product],[data-refund],[data-refund-pdf],[data-team]'))return;
    if(b.dataset.team){await teamDialog(s,b,detail);return;}
    if(b.dataset.refund||b.dataset.refundPdf){handleRefund({s,detail,api,reload:load},b);return;}
    if(b.hasAttribute('data-shift')||b.hasAttribute('data-shift-pdf')||b.hasAttribute('data-shift-details')){
@@ -299,14 +331,15 @@ document.addEventListener('click',async e=>{
  if(b.hasAttribute('data-next')&&sheet.open){closeOrder();return}
  if(b.id==='close-detail')dialog.close();
  if(b.hasAttribute('data-reload'))await load();
- if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');location.href='/app';}
+ if(b.hasAttribute('data-logout')){await api('/auth/logout','POST');signalAccountChange();leaveWorkspace();return;}
  if(b.dataset.op){
    const operation=s.w.operations.find(o=>o.id===b.dataset.op);
+   if(!operation||s.w.cashier&&operation.operatorId!==s.w.userId)throw Error('Permiso insuficiente.');
    detail((operation.customer?'<p>Cliente · '+view.esc(operation.customer)+'</p>':'')+refundDetail(s,operation)+accountDetails(s,operation)+view.operation(s,operation)+(operation.saleId?ticketButton(operation.id):''));
  }
  if(b.dataset.ticket){
    const sale=s.w.operations.find(o=>o.id===b.dataset.ticket&&o.saleId);
-   if(!sale)throw new Error('Actualizá Ventas para descargar el ticket.');
+   if(!sale||s.w.cashier&&sale.operatorId!==s.w.userId)throw new Error('Actualizá Ventas para descargar el ticket.');
    downloadTukiTicket({
      id:sale.saleId,name:s.w.event.name,currency:sale.currency,total:sale.total,
      operator:s.w.drinks?.live?view.personLabel(sale.operator,sale.operatorId):sale.operator,customer:sale.customer,
@@ -401,7 +434,8 @@ document.addEventListener('submit',async e=>{
      form.remove();renderLogin();
      root.querySelector('#login [name=email]').value=body.email;
    }
-   await api('/auth/login','POST',{email:body.email,password:body.password});await load();
+   await api('/auth/login','POST',{email:body.email,password:body.password});
+   signalAccountChange();await load();
    if(teamActivation&&signedIn)notify('Cuenta activada. Tu usuario es '+body.email+'.');
  }
  if(form.id==='team-action')await saveTeam({s,form,body,api,detail,reload:load,notify,dialog});
@@ -412,5 +446,6 @@ document.addEventListener('submit',async e=>{
 });
 if(!event||activation)renderLogin();
 if(!purchaseTrial&&!activation)await load();
-refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});
-setInterval(()=>{if(!document.hidden&&s.w&&s.view==='resumen'&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);
+const hasDashboard=()=>s.w&&s.view==='resumen'&&view.canOpen(s.w,'resumen')&&!leaving;
+refreshStockAlertThreshold().then(()=>{if(hasDashboard()&&!dialog.open)render();});
+setInterval(()=>{if(!document.hidden&&hasDashboard()&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);

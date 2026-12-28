@@ -1,4 +1,4 @@
-// Prueba de uso en dos contextos móviles. Solo se admiten el servidor y la base locales de QA.
+// Prueba de uso en contextos móviles independientes, únicamente en QA local.
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
@@ -20,6 +20,7 @@ for(const name of ['DATABASE_URL_UNPOOLED','TUKI_RUNTIME_DATABASE_URL','TUKI_SHI
 const origin='http://127.0.0.1:19025';
 const db=new pg.Client({connectionString:env.DATABASE_URL});
 const owner=randomUUID(),email=owner+'@example.invalid',staffEmail='caja-'+email;
+const secondEmail='otra-caja-'+email;
 const secret=()=>randomBytes(32).toString('base64url');
 const setup=secret(),ownerPassword=secret(),staffPassword=secret();
 let browser,server,created=false,step='preparar QA',pageErrors=0;
@@ -116,23 +117,147 @@ try{
   assert.equal(await cashier.locator('.event-card').count(),1);
   await eventCard.tap();
   await cashier.locator('.mobile-menu').waitFor();
-  assert.equal(await cashier.locator('a[href*="vista=usuarios"]').count(),0);
-  step='bloquear la administración desde la URL';
-  await cashier.goto(view('usuarios'));
-  await cashier.getByText('Permiso insuficiente.',{exact:true}).waitFor();
-  assert.equal(await cashier.locator('[data-team]').count(),0);
+  const menus=await cashier.locator('.rail nav a').evaluateAll(links=>links.map(a=>new URL(a.href).searchParams.get('vista')));
+  assert.deepEqual(menus.sort(),['caja','venta','ventas']);
+  const noReports=async page=>{
+    assert.equal(await page.locator('[data-export],.cash-history,.cash-history-refunds,[data-team],[data-load-products],[data-buy],[data-refund],.live-analytics,#operator-filter').count(),0);
+  };
+  await noReports(cashier);
+  for(const name of ['resumen','movimientos','inventario','compras','proveedores','cuentas','clientes','usuarios']){
+    step='bloquear por URL directa · '+name;
+    await cashier.goto(view(name));
+    await cashier.getByText('Permiso insuficiente.',{exact:true}).waitFor();
+    await noReports(cashier);
+  }
   step='acceder a Caja desde el menú del cajero';
   await cashier.tap('.mobile-menu');
   await cashier.locator('.rail a[href*="vista=caja"]').tap();
   await cashier.locator('.cash-desk [data-shift="OPEN"]').waitFor();
   assert.equal(await cashier.locator('[data-shift="IN"],[data-shift="OUT"]').count(),0);
+  await noReports(cashier);
   await fit(cashier);
-  step='revisar permisos de productos, compras y ventas';
-  for(const [viewName,selector] of [['inventario','[data-load-products]'],['compras','[data-buy]'],['ventas','[data-refund]']]){
-    await cashier.goto(view(viewName));
-    await cashier.locator('.team-self').waitFor({state:'attached'});
-    assert.equal(await cashier.locator(selector).count(),0);
+  step='comprobar una segunda sesión operativa';
+  const peer=await mobile();
+  const peerPassword=secret();
+  const localPost=async(page,path,data)=>{
+    const r=await page.request.post(origin+path,{headers:{origin,'idempotency-key':randomUUID()},data});
+    assert(r.ok(),'Falló la solicitud de QA · '+r.status());
+    return r.json();
+  };
+  const invitationB=await localPost(admin,team,{action:'invite',name:'Segunda caja',role:'OPERATOR',email:secondEmail});
+  await localPost(peer,'/auth/team-activate',{token:invitationB.token,password:peerPassword});
+  await peer.goto(origin+'/app');
+  await loginInOtherTab(peer,secondEmail,peerPassword);
+  const base='/events/'+eventId;
+  const state=async page=>{
+    const r=await page.request.get(origin+base+'/workspace');
+    assert(r.ok());
+    return r.json();
+  };
+  const initialWorkspace=await state(admin);
+  const initial=initialWorkspace.accounts[0];
+  const article=initialWorkspace.products.find(p=>p.sku==='TB-CCO-600');
+  assert(article&&Number(article.quantity)>=1);
+  // Se cuenta exactamente el fondo del entorno local, sin cambiar el saldo.
+  const pressShift=async action=>{
+    const amount=String(Number(action==='OPEN'?initial.balance:(await state(cashier)).accounts[0].balance));
+    await cashier.tap('[data-shift="'+action+'"]');
+    assert.equal(await cashier.inputValue('#shift-amount'),'');
+    await cashier.fill('#shift-amount',amount);
+    if(action==='OPEN'){
+      assert(await cashier.isDisabled('#review-shift'));
+      await cashier.fill('#shift-reason','Fondo inicial de QA');
+      assert.doesNotMatch(await cashier.innerText('#shift-impact'),/Saldo anterior|Ajuste inicial/);
+    }
+    await cashier.tap('#review-shift');
+    if(action==='OPEN')assert.doesNotMatch(await cashier.innerText('#inbound'),/Saldo anterior|Ajuste inicial/);
+    await cashier.tap('#confirm-shift');
+    await cashier.locator('#inbound h2').filter({hasText:action==='OPEN'?'Turno abierto':'Turno cerrado'}).waitFor();
+  };
+  step='apertura privada del fondo';
+  try{
+    await pressShift('OPEN');
+    await cashier.tap('#close-detail');
+    await noReports(cashier);
+    await fit(cashier);
+    step='ocultar a la segunda caja nombres, saldos y comprobantes';
+    await peer.goto(view('caja'));
+    await peer.locator('.cash-desk').waitFor();
+    assert.match(await peer.innerText('.cash-desk'),/Caja ocupada/i);
+    assert.doesNotMatch(await peer.innerText('.cash-desk'),/Caja móvil|Efectivo esperado|Saldo en caja|Fondo inicial de QA/);
+    assert.equal(await peer.locator('[data-shift],[data-shift-pdf],[data-shift-details],[data-op]').count(),0);
+    await noReports(peer);
+    await fit(peer);
+    step='cobrar una venta propia desde el pedido móvil';
+    await cashier.goto(view('venta'));
+    await cashier.fill('#search',article.sku);
+    await cashier.tap('.products [data-add="'+article.id+'"]');
+    await cashier.tap('[data-cart]');
+    await cashier.tap('.order-sheet [data-pay]');
+    await cashier.locator('.order-sheet [data-ticket]').waitFor();
+    const mine=(await state(cashier)).operations.filter(o=>o.saleId);
+    assert.equal(mine.length,1);
+    assert.equal(mine[0].operatorId,userId);
+    assert.equal(mine[0].cash[0].sequence,'1');
+    assert.equal(mine[0].cash[0].before,initial.balance);
+    assert(!JSON.stringify(await state(peer)).includes(mine[0].saleId));
+    await cashier.goto(view('caja'));
+    await cashier.locator('.shift-entry[data-op="'+mine[0].id+'"]').waitFor();
+    step='arqueo y PDF del cierre personal';
+    await pressShift('CLOSE');
+    const [pdf]=await Promise.all([cashier.waitForEvent('download'),cashier.tap('#inbound [data-shift-pdf]')]);
+    assert.match(pdf.suggestedFilename(),/\.pdf$/i);
+    assert.equal(await pdf.failure(),null);
+    await cashier.tap('#close-detail');
+    await peer.reload();
+    await peer.locator('[data-shift="OPEN"]').waitFor();
+    assert.equal(await peer.locator('[data-shift-pdf],[data-shift-details]').count(),0);
+    await noReports(peer);
+    assert.equal((await state(admin)).accounts[0].balance,mine[0].cash[0].after);
+  }finally{
+    // Si una aserción visual se interrumpe, cerrar solo el turno de esta cuenta de QA.
+    const w=await state(cashier);
+    const open=w.operations.find(o=>o.type==='CASH_OPEN'&&o.operatorId===userId&&o.shift.accountId===initial.id&&
+      !w.operations.some(c=>c.type==='CASH_CLOSE'&&c.shift.shiftId===o.id));
+    if(open)await localPost(cashier,base+'/cash-shifts',{action:'CLOSE',accountId:initial.id,shiftId:open.id,
+      revision:w.accounts[0].revision,amount:w.accounts[0].balance});
+    // Revertir solo el ticket de esta cuenta efímera desde un turno administrativo de QA.
+    const ownSale=w.operations.find(o=>o.saleId&&o.operatorId===userId);
+    if(ownSale){
+      const current=await state(admin);
+      const accountId=initial.id;
+      const {shiftId}=await localPost(admin,base+'/cash-shifts',{action:'OPEN',accountId,
+        version:current.accounts[0].version,amount:current.accounts[0].balance,
+        previousCloseId:current.operations.find(o=>o.type==='CASH_CLOSE'&&o.shift.accountId===accountId)?.id});
+      try{
+        await localPost(admin,base+'/sales/'+ownSale.saleId+'/refunds',{kind:'RETURN',shiftId,accountId,
+          previousCount:0,amount:ownSale.total,reason:'Restituir la venta de QA móvil',
+          items:[{productId:article.id,quantity:'1',restock:true}]});
+      }finally{
+        const final=(await state(admin)).accounts[0];
+        await localPost(admin,base+'/cash-shifts',{action:'CLOSE',accountId,shiftId,version:final.version,amount:final.balance});
+      }
+      const restored=await state(admin);
+      assert.equal(restored.accounts[0].balance,initial.balance);
+      assert.equal(restored.products.find(p=>p.id===article.id).quantity,article.quantity);
+    }
   }
+  step='Mis ventas no contiene tickets ajenos ni exportaciones';
+  for(const page of [cashier,peer]){
+    await page.goto(view('ventas'));
+    await page.getByRole('heading',{name:'Mis ventas',exact:true}).waitFor();
+    await noReports(page);
+    assert.equal(await page.locator('.refund-sale [data-op]').count(),page===cashier?1:0);
+    if(page===cashier){
+      await page.tap('.refund-sale [data-op]');
+      await noReports(page);
+      const [ticket]=await Promise.all([page.waitForEvent('download'),page.tap('#detail [data-ticket]')]);
+      assert.equal(await ticket.failure(),null);
+      await page.tap('#close-detail');
+    }
+    await fit(page);
+  }
+  await peer.context().close();
   await cashier.goto(view('caja'));
   await cashier.locator('.cash-desk').waitFor();
 
@@ -203,7 +328,7 @@ try{
     await fit(admin);
   }
   assert.equal(pageErrors,0);
-  console.log('OK · equipo móvil a 390 px, activación privada, permisos de caja, cambio de sesión entre pestañas y suspensión.');
+  console.log('OK · dos cajeros a 390 px, apertura privada, cierre PDF propio, menú y enlaces protegidos, cambio de sesión, suspensión y lectura.');
 }catch(error){
   // Playwright puede incluir valores de los formularios y direcciones privadas al describir un fallo.
   const detail=error.name==='AssertionError'?error.message:error.name;
@@ -216,7 +341,7 @@ try{
         const stopped=once(server,'exit');server.kill();await stopped;
       }
       if(created){
-        await db.query("UPDATE more_price.users SET status='DISABLED' WHERE email=ANY($1::text[])",[[email,staffEmail]]);
+        await db.query("UPDATE more_price.users SET status='DISABLED' WHERE email=ANY($1::text[])",[[email,staffEmail,secondEmail]]);
         await db.query('DELETE FROM more_price.platform_admins WHERE user_id=$1',[owner]);
       }
     }finally{await db.end();}

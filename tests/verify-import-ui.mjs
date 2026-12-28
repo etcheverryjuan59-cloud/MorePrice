@@ -22,12 +22,22 @@ const server=remote?null:spawn(process.execPath,['--experimental-transform-types
 let browser;
 try{
  if(server)await once(server.stdout,'data');
- browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+ browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,
+   args:['--disable-gpu'],timeout:90000});
  const context=await browser.newContext({viewport:{width:390,height:844}});
  context.setDefaultNavigationTimeout(90000);
+ if(!remote)context.setDefaultTimeout(60000);
  const authHeaders=request=>({...request.headers(),...(remote?{'x-vercel-trusted-oidc-idp-token':process.env.VERCEL_OIDC_TOKEN}:{})});
  if(remote)await context.route(origin+'/**',route=>route.continue({headers:authHeaders(route.request())}));
  const page=await context.newPage();
+ if(!remote){
+   page.on('pageerror',error=>console.error('Error de interfaz',error.name,error.stack?.split('\n').find(l=>l.includes('.js:'))?.match(/[\w-]+\.js:\d+:\d+/)?.[0]||''));
+   page.on('response',r=>{
+     const path=new URL(r.url()).pathname;
+     if(path.endsWith('/workspace'))console.log('Inventario de QA',r.status());
+     if(r.status()>=400&&r.request().resourceType()==='script')console.error('Error al cargar módulo',r.status());
+   });
+ }
  await page.goto(origin+'/app');
  await page.locator('[name=email]').fill(fixture.users.admin.email);
  await page.locator('[name=password]').fill(process.env.MORE_PRICE_ADMIN_PASSWORD);

@@ -7,6 +7,19 @@ const labels = { OPEN: 'Apertura de caja', IN: 'Ingreso de caja', OUT: 'Retiro d
 const faces = new Set(['1','2','5','10','20','50','100','200','500','1000','2000']);
 const maxVersion = 9223372036854775807n;
 
+// La revisión sirve para detectar una caja desactualizada. El permiso y la
+// pertenencia del turno se verifican por separado con la sesión autenticada.
+export function cashierRevision(event: string, actor: string, account: string, version: string, boundaryId: string | null) {
+  return createHash('sha256').update(JSON.stringify([
+    'cashier-revision-v1', event, actor, account, version, boundaryId,
+  ])).digest('base64url');
+}
+
+function shiftResult(cashier: boolean, operationId: unknown, notes: Record<string, unknown>) {
+  if (cashier) return {operationId, shiftId: notes.shiftId, after: notes.after};
+  return {operationId, ...notes};
+}
+
 function signed(value: bigint) {
   return value < 0n ? '-' + decimal(-value, 4) : decimal(value, 4);
 }
@@ -29,12 +42,17 @@ function countCash(input: unknown, amount: bigint) {
 }
 
 function parseShift(body: Record<string, unknown>) {
-  const {action, accountId, shiftId, previousCloseId, version, amount, reason, denominations} = body;
+  const {action, accountId, shiftId, previousCloseId, version, revision, amount, reason, denominations} = body;
   if (action !== 'OPEN' && action !== 'IN' && action !== 'OUT' && action !== 'CLOSE') {
     throw new SaleError(400, 'Acción de caja inválida');
   }
   if (typeof accountId !== 'string' || typeof amount !== 'string') throw new SaleError(400, 'Indicá la caja y el importe');
-  if (typeof version !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(version) || BigInt(version) > maxVersion) {
+  if (revision !== undefined) {
+    if (typeof revision !== 'string' || !/^[\w-]{43}$/.test(revision) ||
+        version !== undefined || previousCloseId !== undefined) {
+      throw new SaleError(400, 'Revisión de caja inválida');
+    }
+  } else if (typeof version !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(version) || BigInt(version) > maxVersion) {
     throw new SaleError(400, 'Versión de caja inválida');
   }
   if (action === 'OPEN') {
@@ -57,7 +75,7 @@ function parseShift(body: Record<string, unknown>) {
   return {
     action, accountId: uuid(accountId), shiftId: shiftId == null ? null : uuid(shiftId),
     previousCloseId: previousCloseId == null ? null : uuid(previousCloseId),
-    version, amount: decimal(value, 4), reason: text,
+    version, revision, amount: decimal(value, 4), reason: text,
     denominations: denominations === undefined ? undefined : countCash(denominations, value),
   } as const;
 }
@@ -97,25 +115,34 @@ export async function assertCashShift(
 async function recordShift(
   pool: DatabasePool, event: string, actor: string, key: string, data: ReturnType<typeof parseShift>,
 ) {
-  const {action, accountId, version, amount, reason, denominations} = data;
+  const {action, accountId, amount, reason, denominations} = data;
   const type = 'CASH_' + action;
   const fingerprint = createHash('sha256').update(JSON.stringify(['cash-shift-v1', event, actor, data])).digest();
   const trial = process.env.VERCEL_ENV === 'preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT === event;
   // El cajero de producción puede contar su caja. Los ingresos y retiros
   // manuales siguen requiriendo administración, aun dentro del turno propio.
-  const cashier = process.env.VERCEL_ENV === 'production' && process.env.TUKI_SHIFT_EVENT === event
+  const allowCashier = process.env.VERCEL_ENV === 'production' && process.env.TUKI_SHIFT_EVENT === event
     && (action === 'OPEN' || action === 'CLOSE');
   const db = await pool.connect();
   let releaseError: Error | undefined;
   try {
     await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     const {rows: [permission]} = await db.query(`
-      SELECT e.status FROM more_price.event_users eu
+      SELECT e.status,eu.role FROM more_price.event_users eu
       JOIN more_price.users u ON u.id=eu.user_id JOIN more_price.events e ON e.id=eu.event_id
       WHERE eu.event_id=$1 AND eu.user_id=$2 AND e.code='TUKI-BEBIDAS-V1' AND u.status='ACTIVE'
         AND (eu.role='ADMIN' OR ($3::boolean AND eu.role='OPERATOR'))
-      FOR SHARE OF eu,u,e`, [event, actor, trial || cashier]);
+      FOR SHARE OF eu,u,e`, [event, actor, trial || allowCashier]);
     if (!permission) throw new SaleError(403, 'No tenés permiso para operar esta caja');
+    const cashier = allowCashier && permission.role === 'OPERATOR';
+    if (cashier !== (data.revision !== undefined)) {
+      throw new SaleError(409, 'Actualizá la caja antes de continuar');
+    }
+    // El motivo se exige incluso si el fondo coincide con el cierre previo.
+    // Así una validación fallida tampoco permite deducir el saldo anterior.
+    if (cashier && action === 'OPEN' && !reason) {
+      throw new SaleError(400, 'Indicá el origen del fondo inicial');
+    }
     await lockCashRequest(db, event, key);
 
     const {rows: [cash]} = await db.query(`
@@ -132,15 +159,21 @@ async function recordShift(
     if (prior) {
       if (!prior.details) throw new SaleError(409, 'La clave ya está asociada a otra operación');
       await db.query('COMMIT');
-      return {operationId: prior.id, ...prior.details as object};
+      return shiftResult(cashier, prior.id, prior.details as Record<string, unknown>);
     }
     if (permission.status !== 'ACTIVE' || !cash) throw new SaleError(409, 'La caja no está disponible en este evento');
-    if (version !== String(cash.version)) throw new SaleError(409, 'Cambió el saldo. Actualizá y revisá la caja');
+    const version = String(cash.version);
     const last = await boundary(db, event, accountId);
+    if (cashier) {
+      const revision = cashierRevision(event, actor, accountId, version, last ? String(last.id) : null);
+      if (data.revision !== revision) throw new SaleError(409, 'Cambió la caja. Actualizá antes de continuar');
+    } else if (data.version !== version) {
+      throw new SaleError(409, 'Cambió el saldo. Actualizá y revisá la caja');
+    }
     if (action === 'OPEN') {
       if (last?.type === 'CASH_OPEN') throw new SaleError(409, 'Ya hay un turno abierto en esta caja');
       // Un ciclo sin diferencias ni movimientos conserva la versión contable.
-      if ((last?.id ?? null) !== data.previousCloseId) throw new SaleError(409, 'Cambió el último cierre. Actualizá la caja');
+      if (!cashier && (last?.id ?? null) !== data.previousCloseId) throw new SaleError(409, 'Cambió el último cierre. Actualizá la caja');
     } else {
       requireOpen(last, actor, data.shiftId);
     }
@@ -196,7 +229,7 @@ async function recordShift(
       SELECT event_id,user_id,$2,'OPERATION',id,$3::jsonb,effective_at FROM more_price.operations WHERE id=$1`,
       [operationId, type + '_CONFIRMED', details]);
     await db.query('COMMIT');
-    return {operationId, ...notes};
+    return shiftResult(cashier, operationId, notes);
   } catch (error) {
     try { await db.query('ROLLBACK'); }
     catch { releaseError = new Error('No se pudo revertir el movimiento de caja'); }

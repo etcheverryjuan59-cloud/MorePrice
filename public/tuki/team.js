@@ -10,9 +10,9 @@ const label=m=>esc(personLabel(m.name,m.id));
 const roleOptions=current=>['OPERATOR','VIEWER','ADMIN'].map(key=>
   '<option value="'+key+'" '+(current===key?'selected':'')+'>'+roles[key]+'</option>').join('');
 const hint=`<details class="team-help"><summary>¿Qué puede hacer cada rol?</summary>
-  <p><b>Cajero</b> · Abre y cierra su turno, hace el arqueo y cobra ventas.</p>
-  <p><b>Administración</b> · Además gestiona compras, proveedores, stock, devoluciones y movimientos manuales de caja.</p>
-  <p><b>Solo lectura</b> · Puede consultar y exportar información del evento, como los demás roles.</p>
+  <p><b>Cajero</b> · Cobra y consulta sus ventas, abre su turno y cierra con arqueo. Solo ve su propia caja y no accede a informes generales.</p>
+  <p><b>Administración</b> · Consulta todo el evento y sus informes. Gestiona ventas, caja, compras, proveedores, stock y devoluciones.</p>
+  <p><b>Solo lectura</b> · Consulta y exporta información de todo el evento sin registrar operaciones.</p>
   <p>Solo el titular administra los accesos. Cada operación conserva el nombre y el identificador de quien la realizó.</p></details>`;
 
 function memberCard(s,m,disabled,activeShifts,counts){
