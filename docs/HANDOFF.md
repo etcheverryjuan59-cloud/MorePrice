@@ -5,6 +5,8 @@ anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del
 
 ## Tuki · Privacidad por cajero · 28/12/2026
 
+**Publicado y verificado en producción sobre `3d303c1`**. Se validó la interfaz antes de promover el despliegue de Vercel. [Tuki](https://tuki-uy.vercel.app/app) entrega el menú restringido, Mi caja, Mis ventas y el bloqueo de informes sin caché. Las rutas de eventos, espacio de trabajo, catálogo e historial rechazaron consultas sin sesión con 401, incluso al indicar otro rol en la URL. El inicio sin credenciales devolvió 400. Se verificó el acceso del servicio al evento y al titular mediante lectura en la base de producción. No había cajeros activos. La verificación con dos cajeros se hizo en QA sin crear cuentas ni transacciones en producción. Sin despliegue adicional de Preview. Próxima comprobación operativa sugerida, observar la primera apertura con fondo contado cuando el titular dé de alta al equipo real.
+
 Por indicación de Juan, el rol Cajero de Tuki en producción queda limitado a Punto de venta, Mis ventas y Mi caja. Reemplaza la política anterior de lectura compartida. Administración y Solo lectura mantienen la consulta general. El acceso temporal de demostración de Preview trabaja sobre su entorno de simulación.
 
 - `backend/catalog-http.ts` deriva el permiso de la sesión y del rol vigente del evento en la misma transacción de lectura. El cajero recibe 403 al consultar directamente `catalog` o `ledger`. Su `workspace` usa consultas independientes en `backend/cashier-workspace.ts`. Incluye productos y disponibilidad para vender, sus tickets brutos y el detalle de su turno. Se excluyen costos, directorios, compras, informes, stock histórico, totales generales, reintegros de terceros y operaciones de otros usuarios. No se expone el saldo anterior. La pantalla de una caja ocupada solo informa disponibilidad.
@@ -141,7 +143,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
-| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Acceso del cajero limitado a sus tickets, POS y caja propia | Verificado local, publicación en curso |
+| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Acceso del cajero limitado a sus tickets, POS y caja propia | 30 casos locales en tandas. Verificado acceso y configuración en producción sobre `3d303c1` |
 | 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Equipo, roles, turnos por cajero y responsables por operación | 30 casos locales aprobados. Verificado acceso y configuración de producción sobre `ddeaec0` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Verificado en producción sobre `dd79bbc` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
