@@ -101,6 +101,10 @@ async function recordShift(
   const type = 'CASH_' + action;
   const fingerprint = createHash('sha256').update(JSON.stringify(['cash-shift-v1', event, actor, data])).digest();
   const trial = process.env.VERCEL_ENV === 'preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT === event;
+  // El cajero de producción puede contar su caja. Los ingresos y retiros
+  // manuales siguen requiriendo administración, aun dentro del turno propio.
+  const cashier = process.env.VERCEL_ENV === 'production' && process.env.TUKI_SHIFT_EVENT === event
+    && (action === 'OPEN' || action === 'CLOSE');
   const db = await pool.connect();
   let releaseError: Error | undefined;
   try {
@@ -110,7 +114,7 @@ async function recordShift(
       JOIN more_price.users u ON u.id=eu.user_id JOIN more_price.events e ON e.id=eu.event_id
       WHERE eu.event_id=$1 AND eu.user_id=$2 AND e.code='TUKI-BEBIDAS-V1' AND u.status='ACTIVE'
         AND (eu.role='ADMIN' OR ($3::boolean AND eu.role='OPERATOR'))
-      FOR SHARE OF eu,u,e`, [event, actor, trial]);
+      FOR SHARE OF eu,u,e`, [event, actor, trial || cashier]);
     if (!permission) throw new SaleError(403, 'No tenés permiso para operar esta caja');
     await lockCashRequest(db, event, key);
 

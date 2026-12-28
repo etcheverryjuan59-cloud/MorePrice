@@ -1,0 +1,34 @@
+.team{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.team .panel,.team-person,.team-form,.team-identity{min-width:0;overflow-wrap:anywhere}
+.team-head,.team-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.team-head{justify-content:space-between}
+.team small{display:block;margin-top:3px}
+.team details summary,.team-form summary{font-weight:600;cursor:pointer;min-height:40px;align-content:center}
+.team-help{margin:10px 0;font-size:.9rem}
+.team-help p{margin:7px 0}
+.team .team-help{color:var(--secondary)}
+.team-ops{display:inline-block;font-size:.87rem;font-weight:600;color:var(--link);padding:8px 0 4px;text-underline-offset:3px}
+.team-self{display:grid;text-align:left;border:none;border-radius:10px;background:var(--page);padding:10px 12px;gap:2px;overflow-wrap:anywhere}
+.team-self small{font-size:.74rem;color:var(--secondary)}
+.team-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,348px),1fr));gap:12px}
+.team-person{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-content:start;align-items:start;padding:16px;border-radius:14px;background:var(--page);border:1px solid var(--border)}
+.team-initials{display:grid;place-items:center;border-radius:50%;height:40px;width:40px;background:var(--active);color:var(--link);font-size:.87rem;font-weight:700}
+.team-status{font-size:.76rem;font-weight:650;background:var(--active);color:var(--link);padding:5px 10px;border-radius:12px}
+.team-status.pending{background:#fff0ca;color:#714b06}
+.team-status.off{background:#f3e3e2;color:#852821}
+.team-actions{grid-column:1/-1;gap:6px;border-top:1px solid var(--border);padding-top:10px}
+.team-actions .btn{font-size:.8rem;min-height:42px;padding:7px 10px}
+.team ol{padding:0;list-style:none;margin-bottom:0;max-height:55vh;overflow-y:auto}
+.team li{padding:10px 0;border-top:1px solid var(--border);font-size:.92rem}
+.team-form{display:grid;gap:14px;margin:6px 0 18px}
+.team-form label,.operator-filter{display:grid;gap:5px;font-weight:600}
+.team-form input,.team-form select,.operator-filter select{width:100%;min-width:0;max-width:100%;font-weight:400;min-height:46px}
+.team-form [role=alert]:empty{display:none}
+.operator-filter{font-size:.9rem;margin:14px 0;max-width:400px;grid-template-columns:minmax(0,1fr)}
+@media(max-width:620px){
+ .team-person{grid-template-columns:auto minmax(0,1fr);padding:12px}
+ .team-status{grid-column:2;justify-self:start}
+ .team-actions .btn{flex:1 1 auto;min-height:44px}
+ .team-head .primary{width:100%}
+ .team-form{grid-template-columns:minmax(0,1fr)}
+}

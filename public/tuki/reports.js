@@ -20,7 +20,13 @@ function decimal(value){
 export function buildReport(s, XLSX){
   const {event,products}=s.w;
   const book=XLSX.utils.book_new();
+  const actors=s.w.drinks?.live?new Map(s.w.operations.map(o=>[o.id,o.operatorId])):null;
   function add(title,headers,rows){
+    const column=headers.findIndex(key=>['Operación','Operación de pago'].includes(key));
+    if(actors&&column>=0){
+      headers.push('ID de responsable');
+      for(const row of rows)row.push(actors.get(row[column])||'');
+    }
     const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
     const widths=headers.map(h=>h.length+3);
     for(const [key,cell] of Object.entries(sheet)){

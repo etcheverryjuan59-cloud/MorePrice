@@ -3,6 +3,20 @@
 Este documento permite que Codex, Claude u otro agente continúe sin reconstruir la conversación
 anterior. Cada agente lo actualiza al terminar una unidad de trabajo, dentro del mismo pull request.
 
+## Tuki · Equipo y responsables de las operaciones · 28/12/2026
+
+Solicitud de Juan en esta rama `codex/tuki-prelanzamiento`. Cada cajero debe ingresar con su cuenta y la operación debe conservar su autor. Publicación en el proyecto existente de Vercel con dominio [Tuki](https://tuki-uy.vercel.app/app), sin integrar a `main`.
+
+- En **Usuarios → Invitar persona** el titular elige nombre, correo y rol. Comparte en privado el enlace generado. No se envían correos. Caduca a las 24 horas, se consume una sola vez y se reemplaza al generar otro. La persona elige su clave de al menos 15 caracteres. El fragmento desaparece de la barra de direcciones. El servidor guarda solo la huella del enlace en la auditoría y excluye la huella de las respuestas del panel.
+- Cajero puede cobrar y abrir, arquear y cerrar su turno. Administración del evento agrega ingresos y retiros manuales, compras, pagos, proveedores, devoluciones y stock. Solo lectura no registra operaciones. Los tres roles pueden consultar y exportar la información del evento. Los roles no ocultan los importes ni los informes de otros turnos. Solo el titular gestiona el equipo, incluido el historial de invitación, activación, rol y suspensión. Las rutas de alta anteriores quedan cerradas en producción.
+- Un cambio de rol o suspensión revoca sesiones, conserva la historia y exige cerrar antes el turno afectado. Para cuentas pendientes, un cambio de rol o suspensión invalida la invitación. Restaurar el acceso no revive enlaces ni sesiones. Una caja admite un turno abierto. La sesión determina quién opera. Si cambia la cuenta en otra pestaña, se rechaza la acción de la vista anterior.
+- **Movimientos → Responsable** filtra por UUID. La ficha de cada integrante enlaza a sus operaciones. La interfaz muestra el nombre y la terminación del identificador para distinguir homónimos. Excel incluye el ID completo en las hojas de operaciones. Los tickets, reintegros y cierres de producción identifican a la persona. Las ventas y sus movimientos de stock y dinero se atribuyen al usuario de la sesión y los reversos al responsable de la corrección.
+- Las tablas existentes de PostgreSQL 18 admiten el flujo. Se ajustó `backend/production-grants.sql`. En la base dedicada se aplicó `GRANT UPDATE(status) ON more_price.users TO tuki_web` para suspender y restablecer. Se verificó con el rol real que no puede editar el correo, eliminar usuarios ni cambiar auditorías. No se reescriben datos históricos ni se reinicializan usuarios, stock o caja.
+
+**Verificado local**. TypeScript y pruebas con PostgreSQL de QA. `tests/verify-team-api.mjs --restricted` ejecuta la API con los permisos de producción en un rol local efímero. Comprueba dos activaciones simultáneas, enlaces invalidados, cuentas homónimas en turnos consecutivos, rechazo de operaciones ajenas, ventas con identificador manipulado, stock, caja y reintegros compensatorios, trazabilidad, cambios de rol y revocación. `tests/verify-team-ui.mjs` usa Edge a 390 px con dos sesiones separadas. Ambos se incluyen en `node tests/verify-tuki.mjs`, con la variante restringida disponible por separado. La opción restringida requiere un clúster de pruebas que permita crear el rol local.
+
+**Alcance**. Las pruebas que crean usuarios y operaciones se ejecutan exclusivamente en QA. Sin despliegue separado en Preview. La próxima mejora sugerida es recuperar la clave de una cuenta ya activada después de comprobar la identidad. El titular hoy puede suspender una cuenta, sin conocer ni reemplazar la clave del cajero.
+
 ## Tuki · Acceso de producción · 27/12/2026
 
 **Verificado en producción sobre `dd79bbc`**. El dominio público abre el login de Tuki en una sesión limpia de Edge a 390 px sin acceso de demostración. El enlace anterior devuelve 307, conserva la consulta y permite llegar al formulario de activación con el fragmento original. Se verificó el control de origen de la API, el rechazo de contraseña vacía y la desactivación del acceso de Preview. Esta comprobación no estableció una contraseña ni consumió la activación del titular.
@@ -112,6 +126,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 | Fecha (UTC) | Agente | Rama | Resumen | Verificación |
 |---|---|---|---|---|
+| 2026-12-28 | Codex | `codex/tuki-prelanzamiento` | Equipo, roles, turnos por cajero, permisos de producción y responsables por operación | Verificado local en PostgreSQL y Edge. Publicación en curso |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Dominio tuki-uy.vercel.app, origen de producción y redirección anterior | Verificado en producción sobre `dd79bbc` |
 | 2026-12-27 | Codex | `codex/tuki-prelanzamiento` | Lanzamiento de Tuki en producción con base independiente, activación inicial y alta de proveedores | Verificado local y acceso público en producción sobre `f6f774b` |
 | 2026-12-26 | Codex | `codex/tuki-prelanzamiento` | Devoluciones y anulaciones, reimpresión, conciliación y totales netos | Verificado local, 27 pruebas aprobadas tras corregir y repetir la nueva prueba móvil |
@@ -122,7 +137,7 @@ Usar siempre estas etiquetas al describir un cambio, en commits, pull requests y
 
 ## Ramas y trabajo en curso
 
-Codex · Publicación de producción desde `439d42b` en `codex/tuki-prelanzamiento` por instrucción expresa de Juan. El registro actualizado está al inicio.
+Codex · Equipo y permisos sobre `cc19644` en `codex/tuki-prelanzamiento` por instrucción expresa de Juan. El registro de pruebas y publicación está al inicio.
 
 Anotar acá cada rama abierta y los archivos que está tocando, para evitar ediciones simultáneas
 incompatibles.

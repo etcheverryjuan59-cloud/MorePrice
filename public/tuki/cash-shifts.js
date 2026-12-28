@@ -1,5 +1,5 @@
 import {esc,ledger} from '../views.js';
-import {shifts,shiftReport,units,decimal,cashText} from './shift-ledger.js';
+import {shifts,shiftReport,shiftOperator,units,decimal,cashText} from './shift-ledger.js';
 import {shiftPDF} from './shift-pdf.js';
 
 const faces=[2000,1000,500,200,100,50,20,10,5,2,1];
@@ -37,9 +37,11 @@ export function cashView(s){
   const list=shifts(s.w,a.id),active=list.find(t=>!t.close),past=list.filter(t=>t.close);
   const report=active?shiftReport(s.w,active):null;
   const pending=localStorage.getItem(storage(s,a));
-  const enabled=s.canSupply&&!s.stale;
+  const enabled=s.canShift&&!s.stale;
+  const manual=s.canSupply?button('IN','+ Ingreso')+button('OUT','− Retiro'):'';
+  const intro=!s.canShift?'Solo lectura':s.canSupply?'Abrí un turno para cobrar o pagar en efectivo.':'Abrí tu turno para cobrar en efectivo.';
   const actions=(!enabled?'':pending?button('RETRY','Recuperar operación','primary'):!report?button('OPEN','Abrir turno','primary'):
-    active.open.mine?button('IN','+ Ingreso')+button('OUT','− Retiro')+button('CLOSE','Arqueo y cierre','primary'):'<p>Este turno lo opera otro cajero.</p>');
+    active.open.mine?manual+button('CLOSE','Arqueo y cierre','primary'):'<p>Este turno lo opera otro cajero. Cuando cierre, actualizá para abrir el tuyo.</p>');
   return `<div class="cash-desk">
     <div class="cash-toolbar">${s.w.accounts.length>1?`<select aria-label="Caja" id="shift-account">${s.w.accounts.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:`<b>${esc(a.name)}</b>`}
       <button class="btn" data-reload>Actualizar</button></div>
@@ -47,7 +49,7 @@ export function cashView(s){
       <span class="cash-status">${report?'Turno abierto':'Turno cerrado'}</span>
       <small>${report?'Efectivo esperado':'Saldo en caja'}</small>
       <strong>${cashText(a.balance)}</strong>
-      <span>${report?esc(report.openedBy)+' · Desde '+stamp(report.openedAt):'Abrí un turno para cobrar o pagar en efectivo.'}</span>
+      <span>${report?esc(report.openedBy)+' · Desde '+stamp(report.openedAt):intro}</span>
     </section>
     <div class="shift-actions">${actions}</div>
     ${report?`<section class="panel"><h2>Resumen del turno</h2>${info(report)}</section>
@@ -55,7 +57,7 @@ export function cashView(s){
     <section class="panel past-shifts">
       <h2>Cierres anteriores</h2>
       ${past.map(({open,close})=>`<div class="past-shift">
-        <div><strong>${stamp(close.at)}</strong><small>${esc(close.operator)} · ${ref(open.id)}</small></div>
+        <div><strong>${stamp(close.at)}</strong><small>${esc(shiftOperator(s.w,close))} · Turno ${ref(open.id)}</small></div>
         <div><b>${cashText(close.shift.after)}</b><small>${difference(close.shift.difference)}</small></div>
         <div><button class="btn" data-shift-details="${open.id}">Ver cierre</button>${pdfButton(open.id)}</div>
       </div>`).join('')||'<p>Acá vas a poder consultar y descargar cada cierre.</p>'}
@@ -95,17 +97,22 @@ export async function handleShift({s,detail,api,reload},control){
     else show('Cierre de caja',closed(report));
     return;
   }
-  if(!s.canSupply||s.stale)throw Error('Actualizá la caja para continuar.');
+  if(!s.canShift||s.stale)throw Error('Actualizá la caja para continuar.');
   const key=storage(s,a);
   const pending=JSON.parse(localStorage.getItem(key)||'null');
   const action=pending?.body.action||control.dataset.shift;
   const opening=action==='OPEN',closing=action==='CLOSE',count=opening||closing;
+  if(!count&&!s.canSupply){
+    // Un movimiento manual pendiente de un rol anterior requiere consultar el historial.
+    if(pending)localStorage.removeItem(key);
+    throw Error('Solo administración puede hacer ingresos o retiros. Actualizá y revisá el historial de caja.');
+  }
   const before=units(a.balance);
   const report=closing&&active?shiftReport(s.w,active):null;
   let amount=opening?inputValue(a.balance):'',reason='',byNotes=false,notes={};
   function edit(){
     const noteFields=faces.map(v=>`<label>$ ${v.toLocaleString('es-UY')}<input inputmode="numeric" data-face="${v}" placeholder="0" value="${notes[v]??''}"></label>`).join('');
-    show(labels[action],`<p>${esc(a.name)} · ${esc(s.w.identity.name)}</p>
+    show(labels[action],`<p>${esc(a.name)} · ${esc(shiftOperator(s.w,{operator:s.w.identity.name,operatorId:s.w.userId}))}</p>
       ${closing?`<details><summary>Revisar el turno · ${report.movements.length} movimientos</summary>${info(report)}</details>
       <label>Forma de arqueo<select id="shift-mode"><option value="total">Ingresar total contado</option><option value="notes" ${byNotes?'selected':''}>Contar billetes y monedas</option></select></label>
       <div class="cash-faces" ${byNotes?'':'hidden'}>${noteFields}</div>`:''}

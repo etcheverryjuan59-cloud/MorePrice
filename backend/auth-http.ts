@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { DatabasePool } from './cash-sale.ts';
 import { createSalesHandler } from './sales-http.ts';
 import { createAdminHandler } from './admin-http.ts';
+import { createTeamHandler } from './team-http.ts';
 import { createCatalogHandler } from './catalog-http.ts';
 import { createRestockHandler } from './restock-http.ts';
 import { createStockAdjustmentHandler } from './stock-adjustment-http.ts';
@@ -129,6 +130,9 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
           AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
           AND s.last_seen_at > clock_timestamp() - interval '30 minutes'
         RETURNING s.user_id`, [digest(token)]);
+      // Un cambio de cuenta en otra pestaña nunca puede reasignar un pedido abierto.
+      const expected = request.headers['x-tuki-user'];
+      if (expected !== undefined && expected !== rows[0]?.user_id) return null;
       return rows[0] ? String(rows[0].user_id) : null;
   };
   const sales = createSalesHandler({ pool, authenticate: async () => null, authenticateRequest: authenticateSession, onError });
@@ -144,6 +148,7 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
   const suppliers = createLiveSupplierHandler({ pool, authenticate: authenticateSession, onError });
   const confirmImport = createBatchImportHandler({ pool, authenticate: authenticateSession, onError });
   const admin = createAdminHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
+  const team = createTeamHandler({ pool, authenticate: authenticateSession, hashPassword: hashUserPassword, onError });
 
   return async (request: IncomingMessage, response: ServerResponse) => {
     const reply = (status: number, body: object) => {
@@ -235,7 +240,18 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
         await imports(request, response);
         return;
       }
+      if (path === '/auth/team-activate' || (path && /^\/admin\/events\/[^/]+\/team$/.test(path))) {
+        if (process.env.VERCEL_ENV !== 'production' || !process.env.TUKI_ADMIN_ID || !process.env.TUKI_SHIFT_EVENT) {
+          reply(404, {error:'Equipo no disponible'}); return;
+        }
+        await team(request, response);
+        return;
+      }
       if (path?.startsWith('/admin/')) {
+        // El alta antigua permitía asignar una clave y cambiar el rol sin comprobar turnos.
+        if (process.env.VERCEL_ENV === 'production' && process.env.TUKI_ADMIN_ID) {
+          reply(403, {error:'Administrá los accesos desde Usuarios.'}); return;
+        }
         await admin(request, response);
         return;
       }
@@ -250,6 +266,9 @@ export function createApplicationHandler({ pool, origin, onError, allowLoopbackH
       }
       if (path === '/auth/logout') {
         const token = tokenFrom(request);
+        if (request.headers['x-tuki-user'] !== undefined && !await authenticateSession(request)) {
+          reply(401, { error: 'La sesión cambió. Volvé a ingresar.' }); return;
+        }
         if (token) await query('UPDATE more_price.sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL', [digest(token)]);
         response.setHeader('Set-Cookie', cookie('', 0));
         response.writeHead(204, { 'Cache-Control': 'no-store' }).end();

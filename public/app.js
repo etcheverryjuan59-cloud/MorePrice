@@ -3,6 +3,7 @@ import {posTotals} from './pos-totals.js';
 import {openImport} from './import.js';
 import {downloadReport} from './tuki/reports.js';
 import * as shop from './tuki/shop.js';
+import {teamView,teamDialog,saveTeam} from './tuki/team.js';
 import {historyView,openSupply} from './tuki/supply.js';
 import {accountsView,openPayment,accountLink,accountDetails} from './tuki/accounts.js';
 import {salesView,refundDetail,handleRefund,filterSales} from './tuki/refunds.js';
@@ -16,18 +17,28 @@ document.documentElement.dataset.theme=localStorage.getItem('tuki.theme')||'ligh
 const root=document.querySelector('#app'), dialog=document.querySelector('#detail');
 const url=new URL(location.href);
 // El fragmento privado se consume en memoria y se quita del historial de navegación.
-let activation=new URLSearchParams(url.hash.slice(1)).get('activar');
+const fragment=new URLSearchParams(url.hash.slice(1));
+const teamActivation=fragment.has('equipo');
+let activation=fragment.get(teamActivation?'equipo':'activar');
+fragment.delete('equipo');
+fragment.delete('activar');
 if(activation){url.hash='';history.replaceState(null,'',url.href);}
 const publicSite=['tuki-uy.vercel.app','more-price.vercel.app','more-price-armhel-ferreteria.vercel.app'].includes(location.hostname);
 if(publicSite||activation)url.searchParams.delete('prueba');
 const s={period:url.searchParams.get('periodo')||'evento',view:url.searchParams.get('vista')||'resumen',filter:url.searchParams.get('filtro')||'',w:null};
 const event=url.searchParams.get('evento'), cart=new Map();
+if(s.view==='movimientos')s.responsible=url.searchParams.get('responsable')||'';
 const purchaseTrial=!event&&url.searchParams.get('prueba')==='1'&&url.searchParams.get('bebidas')==='1'&&['compras','cuentas','caja','ventas'].includes(s.view);
 let busy=false, pending, receipt, query='';
 const hiddenSeries=new Set();
 async function api(path,method='GET',body,key){
- const r=await fetch(path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
+ const expected=s.w?.userId&&!['/auth/login','/auth/activate','/auth/team-activate'].includes(path)?{'X-Tuki-User':s.w.userId}:{};
+ const r=await fetch(path,{method,headers:{...expected,...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
  const data=await r.json().catch(()=>({}));
+ if(r.status===401&&expected['X-Tuki-User']){
+   dialog.close();sheet.close();
+   location.replace('/app');
+ }
  if(!r.ok)throw Object.assign(new Error(data.error||'Error de conexión'),{status:r.status});
  return data;
 }
@@ -119,7 +130,7 @@ function labelTableFields(container){
 }
 function render(){
  const inventory=state=>state.w.drinks?shop.inventory(state,p=>'<button class="linkbtn" data-product="'+p.id+'">'+(state.stockReceipts[p.id]?'Recuperar reposición':'Ver producto')+'</button>'):view.inventory(state);
- const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:s.w.drinks?.shifts?cashView:view.ledger,ventas:s.w.drinks?.shifts?salesView:view.ledger,movimientos:view.ledger,usuarios:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view]||view.dashboard;
+ const f={resumen:view.dashboard,venta:order,inventario:inventory,caja:s.w.drinks?.shifts?cashView:view.ledger,ventas:s.w.drinks?.shifts?salesView:view.ledger,movimientos:view.ledger,usuarios:s.w.drinks?.live?teamView:view.users,clientes:shop.directories,proveedores:shop.directories,compras:historyView,cuentas:accountsView}[s.view]||view.dashboard;
  root.innerHTML=view.shell(s,(s.view==='venta'&&s.w.event.role==='VIEWER'||s.view==='usuarios'&&!(s.w.identity.platformAdmin&&s.w.event.role==='ADMIN'))?'<p>Permiso insuficiente.</p>':f(s));
  if(sheet.open){
    sheet.querySelector('[data-dismiss]').disabled=busy;
@@ -151,9 +162,10 @@ function renderLogin(){
  if(publicSite||activation)access.querySelector('.demo-entry')?.remove();
  if(activation){
    access.querySelector('h1').textContent='Activá tu cuenta';
-   access.querySelector('p').textContent='Tu usuario es admin. Elegí una contraseña de al menos 15 caracteres.';
+   access.querySelector('p').textContent=teamActivation?'Elegí una contraseña de al menos 15 caracteres. Después ingresarás con tu correo personal.':'Tu usuario es admin. Elegí una contraseña de al menos 15 caracteres.';
    const email=access.elements.namedItem('email');
-   email.value='admin';email.readOnly=true;email.closest('label').firstChild.textContent='Usuario';
+   if(teamActivation)email.closest('label').remove();
+   else {email.value='admin';email.readOnly=true;email.closest('label').firstChild.textContent='Usuario';}
    const password=access.elements.namedItem('password');
    password.minLength=15;password.autocomplete='new-password';
    const confirmation=password.closest('label').cloneNode(true);
@@ -238,6 +250,7 @@ document.addEventListener('click',async e=>{
      document.documentElement.dataset.theme=theme;localStorage.setItem('tuki.theme',theme);
      if(signedIn)await api('/auth/appearance/'+theme,'PUT');
    }
+   if(b.dataset.team){await teamDialog(s,b,detail);return;}
    if(b.dataset.refund||b.dataset.refundPdf){handleRefund({s,detail,api,reload:load},b);return;}
    if(b.hasAttribute('data-shift')||b.hasAttribute('data-shift-pdf')||b.hasAttribute('data-shift-details')){
      await handleShift({s,detail,api,reload:load},b);
@@ -270,7 +283,7 @@ document.addEventListener('click',async e=>{
      return;
    }
    if(b.hasAttribute('data-alerts')){detail('<h2>Alertas de stock</h2>'+root.querySelector('.alerts').innerHTML.replace(/<h2[\s\S]*?<\/h2>/,''));}
- if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(s.w.identity.name)+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
+ if(b.hasAttribute('data-profile'))detail('<h2>'+view.esc(view.personLabel(s.w.identity.name,s.w.userId))+'</h2><p>'+view.roles[s.w.event.role]+' · '+view.esc(s.w.event.name)+'</p>');
  if(b.dataset.mode){modes[b.dataset.mode]=b.textContent;render();}
  if(b.dataset.hide){const key=b.dataset.hide;if(hiddenSeries.has(key))hiddenSeries.delete(key);else hiddenSeries.add(key);render();root.querySelector('[data-hide="'+key+'"]')?.focus();}
  if(b.matches('.mobile-menu'))document.querySelector('.layout').classList.toggle('open');
@@ -296,7 +309,7 @@ document.addEventListener('click',async e=>{
    if(!sale)throw new Error('Actualizá Ventas para descargar el ticket.');
    downloadTukiTicket({
      id:sale.saleId,name:s.w.event.name,currency:sale.currency,total:sale.total,
-     operator:sale.operator,customer:sale.customer,
+     operator:s.w.drinks?.live?view.personLabel(sale.operator,sale.operatorId):sale.operator,customer:sale.customer,
      date:new Date(sale.at).toLocaleString('es-UY',{timeZone:'America/Montevideo'}),
      method:sale.payments.map(p=>p.method==='CASH'?'Efectivo':p.method).join(', '),
      items:sale.items.map(item=>({...item,qty:view.n(item.quantity)}))
@@ -319,6 +332,13 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{if(['period','banner-period'].includes(e.target.id)){url.searchParams.set('periodo',e.target.value);url.searchParams.delete('filtro');location.href=url.href;}});
 document.addEventListener('change',e=>{
  if(!s.w?.drinks)return;
+ if(e.target.id==='operator-filter'){
+   s.responsible=e.target.value;
+   if(s.responsible)url.searchParams.set('responsable',s.responsible);
+   else url.searchParams.delete('responsable');
+   history.replaceState(null,'',url.href);
+   render();root.querySelector('#operator-filter')?.focus({preventScroll:true});return;
+ }
  if(e.target.id==='shift-account'){s.cashAccount=e.target.value;render();return;}
  if(e.target.id==='drink-client'&&!busy&&!pending){
    s.shop.customer=e.target.value;sessionStorage.setItem(storage()+':buyer',s.shop.customer);
@@ -375,18 +395,22 @@ document.addEventListener('submit',async e=>{
  try{if(form.id==='login'){
    if(activation){
      if(body.password!==body.confirm)throw Error('Las contraseñas no coinciden.');
-     await api('/auth/activate','POST',{token:activation,password:body.password});
+     const result=await api(teamActivation?'/auth/team-activate':'/auth/activate','POST',{token:activation,password:body.password});
+     if(teamActivation)body.email=result.email;
      activation=null;
      form.remove();renderLogin();
+     root.querySelector('#login [name=email]').value=body.email;
    }
    await api('/auth/login','POST',{email:body.email,password:body.password});await load();
+   if(teamActivation&&signedIn)notify('Cuenta activada. Tu usuario es '+body.email+'.');
  }
+ if(form.id==='team-action')await saveTeam({s,form,body,api,detail,reload:load,notify,dialog});
  if(form.id==='access'){await api('/admin/events/'+event+'/access','PUT',body);await load();notify('Acceso guardado');}
  if(form.id==='newuser'){await api('/admin/users','POST',body);form.reset();notify('Usuario creado. Asignale acceso al evento.');}
  if(form.id==='restock')await submitRestock(form,body);
  }catch(err){notify(err.message);}finally{submit.disabled=false;}
 });
-if(!event)renderLogin();
+if(!event||activation)renderLogin();
 if(!purchaseTrial&&!activation)await load();
 refreshStockAlertThreshold().then(()=>{if(s.w&&s.view==='resumen'&&!dialog.open)render();});
 setInterval(()=>{if(!document.hidden&&s.w&&s.view==='resumen'&&!dialog.open&&!busy&&!root.querySelector('.pool-pos :focus'))load();},10000);

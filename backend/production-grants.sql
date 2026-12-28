@@ -23,6 +23,6 @@ GRANT UPDATE (document_type,document,name,email,phone,address,notes,status,updat
 GRANT UPDATE (name,legal_name,tax_id,address,email,contact_name,phone,notes,status,updated_at) ON suppliers TO tuki_web;
 -- Los bloqueos FOR SHARE requieren UPDATE en al menos una columna.
 GRANT UPDATE (updated_at) ON events,accounts TO tuki_web;
-GRANT UPDATE (appearance) ON users TO tuki_web;
+GRANT UPDATE (appearance,status) ON users TO tuki_web;
 GRANT UPDATE (created_at) ON platform_admins TO tuki_web;
 GRANT UPDATE (user_id) ON user_credentials TO tuki_web;

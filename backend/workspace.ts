@@ -4,7 +4,7 @@ import type { DatabaseClient } from './cash-sale.ts';
 export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: string) {
   const { rows: operations } = await db.query(`
     SELECT o.id, o.type, o.status, o.effective_at AS at, o.reason, o.source,
-           o.user_id=$2 AS mine,
+           o.user_id AS "operatorId", o.user_id=$2 AS mine,
            CASE WHEN o.type IN ('SALE_RETURN','SALE_VOID') AND o.notes IS JSON OBJECT
              THEN o.notes::jsonb END AS refund,
            CASE WHEN o.type IN ('CASH_OPEN','CASH_CLOSE','CASH_IN','CASH_OUT')
@@ -43,13 +43,24 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
   const {rows:[identity]} = await db.query(`SELECT u.display_name AS name, e.code='TUKI-BEBIDAS-V1' AS "drinksTest",
     EXISTS(SELECT 1 FROM more_price.platform_admins WHERE user_id=u.id) AS "platformAdmin"
     FROM more_price.users u JOIN more_price.events e ON e.id=$2 WHERE u.id=$1`,[actor,eventId]);
-  const members = identity.platformAdmin ? (await db.query(`SELECT u.display_name AS name,u.email,eu.role
+  const managesTeam = identity.platformAdmin && (process.env.VERCEL_ENV!=='production' || !process.env.TUKI_ADMIN_ID || actor===process.env.TUKI_ADMIN_ID);
+  const members = managesTeam ? (await db.query(`SELECT u.id,u.display_name AS name,u.email,eu.role,u.status,
+    EXISTS(SELECT FROM more_price.platform_admins a WHERE a.user_id=u.id) AS "platformAdmin",
+    EXISTS(SELECT FROM more_price.user_credentials c WHERE c.user_id=u.id) AS activated
     FROM more_price.event_users eu JOIN more_price.users u ON u.id=eu.user_id
     WHERE eu.event_id=$1 AND EXISTS(SELECT 1 FROM more_price.event_users WHERE event_id=$1 AND user_id=$2 AND role='ADMIN')
     ORDER BY u.display_name`,[eventId,actor])).rows : [];
   if (identity.drinksTest) {
     const scope=['Tuki bebidas '+eventId];
     const live=process.env.VERCEL_ENV==='production' && process.env.TUKI_SHIFT_EVENT===eventId;
+    // Lista explícita de campos públicos para el titular. Nunca enviar el hash de una invitación.
+    const teamAudit = live && members.length ? (await db.query(`
+      SELECT action,actor_user_id AS "actorId",entity_id AS "userId",occurred_at AS at,
+             metadata->>'role' AS role,metadata->>'previousRole' AS "previousRole",
+             metadata->>'expiresAt' AS "expiresAt"
+      FROM more_price.audit_log WHERE event_id=$1 AND entity_type='USER'
+        AND action IN ('STAFF_INVITED','STAFF_RENEWED','STAFF_ACTIVATED','STAFF_ROLE','STAFF_SUSPENDED','STAFF_RESTORED')
+      ORDER BY occurred_at DESC`,[eventId])).rows : [];
     const {rows:customers}=await db.query(`SELECT document AS id, name, email, address AS city
       FROM more_price.customers WHERE notes=$1 AND document_type='OTRO' AND document ~ '^TB-CLI-[0-9]{3}$'
       AND status='ACTIVE' ORDER BY name`,scope);
@@ -59,7 +70,7 @@ export async function loadWorkspace(db: DatabaseClient, eventId: string, actor: 
       FROM more_price.suppliers WHERE notes=$1 AND ($2::boolean OR email LIKE '%@proveedores.example.invalid')
       AND status='ACTIVE' ORDER BY name`,[scope[0],live]);
     const trial = process.env.VERCEL_ENV==='preview' && process.env.TUKI_PREVIEW_TRIAL_EVENT===eventId;
-    return {operations,identity,members,drinks:{customers,suppliers,trial,live,shifts:process.env.TUKI_SHIFT_EVENT===eventId}};
+    return {operations,identity,members,teamAudit,drinks:{customers,suppliers,trial,live,shifts:process.env.TUKI_SHIFT_EVENT===eventId}};
   }
   return {operations,identity,members};
 }

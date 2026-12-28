@@ -21,6 +21,7 @@ export function prepare(s,url){
   const w=s.w;
   s.supplierId=s.view==='cuentas'?url.searchParams.get('cuenta')||'':'';
   s.canSupply=w.event.status==='ACTIVE' && (w.event.role==='ADMIN'||(w.event.role==='OPERATOR'&&w.drinks.trial));
+  s.canShift=s.canSupply || (w.event.status==='ACTIVE' && w.drinks.live && w.event.role==='OPERATOR');
   for(const p of w.products){
     p.sample=(!w.drinks.live&&bySku.get(p.sku))||{name:p.name,brand:'Tuki',variant:p.name,category:'Importados',shape:'pet'};
     const recent=w.operations.find(o=>o.purchase?.items.some(i=>i.productId===p.id));

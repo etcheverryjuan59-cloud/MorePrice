@@ -1,4 +1,4 @@
-import {esc,periodOps} from '../views.js';
+import {esc,periodOps,personLabel} from '../views.js';
 import {scaled} from './supply-money.js';
 import {units,decimal,cashText,shiftBody,shiftWarning} from './shift-ledger.js';
 import {refundPDF} from './refund-pdf.js';
@@ -40,7 +40,7 @@ function receipt(op){
   const r=op.refund;
   return `<div class="refund-slip">
     <b>${label(r.kind)} · ${cashText(r.amount)}</b>
-    <small>${stamp(op.at)} · ${esc(op.operator)} · ${ref(op.id)}</small>
+    <small>${stamp(op.at)} · ${esc(personLabel(op.operator,op.operatorId))} · ${ref(op.id)}</small>
     <p>${esc(r.reason)}</p>
     ${r.items.map(i=>`<div>${fmt(qty(i.quantity))} × ${esc(i.name)} · ${cashText(i.amount)}
       <small>${i.restock?'Vuelve al stock':'Sin reposición'}</small></div>`).join('')}
@@ -69,7 +69,7 @@ export function salesView(s){
     const status=!prior.length?'':prior[0].refund.full?(prior.every(r=>r.refund.kind==='VOID')?'Anulada':'Reintegrada'):'Corrección parcial';
     return `<article class="refund-sale" data-search="${esc(o.saleId+' '+o.id)}">
       <div class="shift-row"><b>Ticket ${ref(o.saleId)}</b><strong>${cashText(o.total)}</strong></div>
-      <small>${stamp(o.at)} · ${esc(o.customer||o.operator)}</small>
+      <small>${stamp(o.at)} · ${esc(s.w.drinks?.live?[o.customer,personLabel(o.operator,o.operatorId)].filter(Boolean).join(' · '):o.customer||o.operator)}</small>
       <p>${o.items.map(i=>fmt(qty(i.quantity))+' × '+esc(i.name)).join(' · ')}</p>
       ${prior.length?`<div class="refund-caption">${status} · Neto ${cashText(units(o.total)-amount)}</div>`:''}
       <div class="shift-actions"><button class="btn" data-op="${o.id}">Ver detalle</button>${action(s,o,prior)}</div></article>`;
@@ -111,7 +111,7 @@ export function handleRefund({s,detail,api,reload},control){
   };
   if(control.dataset.refundPdf){
     const op=s.w.operations.find(o=>o.id===control.dataset.refundPdf&&o.refund);
-    if(op)refundPDF(s.w,op).save('Tuki-'+(op.refund.kind==='VOID'?'Anulacion':'Devolucion')+'-'+op.id+'.pdf');
+    if(op)refundPDF(s.w,s.w.drinks?.live?{...op,operator:personLabel(op.operator,op.operatorId)}:op).save('Tuki-'+(op.refund.kind==='VOID'?'Anulacion':'Devolucion')+'-'+op.id+'.pdf');
     return;
   }
   if(!s.canSupply||s.stale)throw Error('Actualizá Ventas para continuar.');

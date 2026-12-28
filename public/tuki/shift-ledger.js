@@ -1,4 +1,4 @@
-import {esc,href} from '../views.js';
+import {esc,href,personLabel} from '../views.js';
 import {scaled} from './supply-money.js';
 
 export const units=x=>scaled(x,4);
@@ -17,14 +17,22 @@ export function shifts(w,accountId){
   const closes=new Map(history.filter(o=>o.type==='CASH_CLOSE').map(o=>[o.shift.shiftId,o]));
   return history.filter(o=>o.type==='CASH_OPEN').map(open=>({open,close:closes.get(open.id)}));
 }
+export function shiftOperator(w,op){
+  return w.drinks?.live?personLabel(op.operator,op.operatorId):op.operator;
+}
+const current=(w,id)=>shifts(w,id).find(item=>!item.close)?.open;
 export function shiftBody(w,accountId){
   if(!w.drinks?.shifts)return {};
-  const active=shifts(w,accountId).find(item=>!item.close)?.open;
+  const active=current(w,accountId);
   return active?.mine?{shiftId:active.id}:{};
 }
 export function shiftWarning(s,accountId){
-  if(!s.w.drinks?.shifts||shiftBody(s.w,accountId).shiftId)return '';
-  return `<div class="cash-warning">Necesitás un turno propio para operar en efectivo.
+  if(!s.w.drinks?.shifts)return '';
+  const active=current(s.w,accountId);
+  if(active?.mine)return '';
+  const message=active?'Turno de '+esc(shiftOperator(s.w,active))+'. Esperá el cierre para abrir el tuyo.':
+    'Necesitás un turno propio para operar en efectivo.';
+  return `<div class="cash-warning">${message}
     <a class="btn" href="${esc(href(s,'caja'))}">Ir a Caja</a></div>`;
 }
 
@@ -45,7 +53,7 @@ export function shiftReport(w,{open,close}){
     else if(op.type==='CASH_IN')sums.income+=delta;
     else if(op.type==='CASH_OUT')sums.withdrawals-=delta;
     else sums.other+=delta;
-    movements.push({id:op.id,at:op.at,sequence:m.sequence,reason:op.reason||op.type,operator:op.operator,
+    movements.push({id:op.id,at:op.at,sequence:m.sequence,reason:op.reason||op.type,operator:shiftOperator(w,op),
       delta:m.delta,balance:m.after,before:m.before});
   }
   movements.sort((a,b)=>Number(BigInt(a.sequence)-BigInt(b.sequence)));
@@ -62,7 +70,7 @@ export function shiftReport(w,{open,close}){
     throw Error('Los importes del turno no coinciden con el saldo de caja. Actualizá antes de continuar.');
   }
   return {event:w.event.name,account:account.name,currency:account.currency,shiftId:open.id,openedAt:open.at,
-    closedAt:close?.at,openedBy:open.operator,closedBy:close?.operator,opening:open.shift.after,
+    closedAt:close?.at,openedBy:shiftOperator(w,open),closedBy:close&&shiftOperator(w,close),opening:open.shift.after,
     ...Object.fromEntries(Object.entries(sums).map(([k,v])=>[k,decimal(v)])),
     expected,counted:close?.shift.after,difference:close?.shift.difference,reason:close?.shift.reason||'',
     denominations:close?.shift.denominations,movements};

@@ -23,6 +23,15 @@ const state={view:'ventas',period:'hoy',filter:'',w:{event:{name:'Prueba',curren
 assert.equal(XLSX.utils.sheet_to_json(buildReport(state,XLSX).Sheets.Ventas).length,1);
 assert.equal(XLSX.utils.sheet_to_json(buildReport({...state,view:'caja',filter:'saldo'},XLSX).Sheets.Caja).length,2);
 
+// Dos personas homónimas deben poder conciliar sus movimientos por separado.
+const staff={...state,view:'movimientos',period:'evento',responsible:'uno',w:{...state.w,drinks:{live:true},
+  operations:['uno','dos'].map(id=>({...op,id,operator:'Caja',operatorId:id,type:'SALE'}))}};
+const staffBook=buildReport(staff,XLSX);
+for(const sheet of ['Operaciones','Movimientos']){
+  const rows=XLSX.utils.sheet_to_json(staffBook.Sheets[sheet]);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0]['ID de responsable'],'uno');
+}
 const database=new URL(process.env.DATABASE_URL);
 assert.equal(database.hostname,'127.0.0.1');
 assert.equal(database.port,'55439');
